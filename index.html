@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Wordalanche</title>
+<meta name="claude:search" content="Wordalanche is a Swedish word puzzle game for the phone. Letter tiles fall and pile up like Tetris; you drag across neighbouring letters to spell words, which clears them and scores more for long words and rare letters. Coins buy a bomb, a freeze and a letter swap. It looks like wooden letter blocks in a white window on a red Swedish cottage at winter dusk. Similar to Boggle or a falling-letters game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+:root{--red:#8c2b1f;--deep:#6d1f16;--white:#fff6e6;--ink:#2a1a12;--sun:#f3b93a;--dusk:#17324a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;color-scheme:light;color:var(--white);font:500 16px/1.4 "Baloo 2",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+background:repeating-linear-gradient(90deg,var(--red) 0 38px,var(--deep) 38px 41px)}
+button{font:inherit;font-weight:700;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;max-width:560px;margin:auto;display:flex;flex-direction:column;gap:8px;padding:8px 12px 12px;position:relative}
+header{display:flex;align-items:center;gap:clamp(8px,2.6vw,14px)}
+header h1{font-size:clamp(18px,5.4vw,26px);font-weight:800;line-height:1;margin:0 auto 0 0}
+header p{margin:0;font-size:13px;line-height:1.1;text-align:right}header b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+#stop{width:44px;height:44px;border-radius:12px;background:var(--white);display:grid;place-items:center}
+#stop i{width:16px;height:18px;border:solid var(--red);border-width:0 5px}
+#strip{background:var(--dusk);border-radius:12px;overflow:hidden;flex:none}
+#line{height:40px;line-height:42px;text-align:center;font-weight:700;white-space:nowrap;padding:0 8px;overflow:hidden;text-overflow:ellipsis}
+#line.typing,#line.good{font-size:24px;font-weight:800;white-space:pre}#line.good{background:#2f8a5b}
+#combo{height:4px;background:var(--sun);width:0}
+#window{flex:1;min-height:0;position:relative}
+#board{position:absolute;inset:0;margin:auto;display:block;touch-action:none;box-shadow:0 0 0 6px var(--white);border-radius:2px}
+#frame{flex:1;min-height:0;display:flex;padding:6px}
+#powers{display:grid;grid-template-columns:auto repeat(3,1fr);gap:8px;align-items:stretch}
+#purse{display:grid;place-content:center;text-align:center;font-size:13px;line-height:1.1;padding:0 4px}#purse b{font-size:24px;font-weight:800;color:var(--sun);min-width:44px;font-variant-numeric:tabular-nums}
+#powers button{min-height:56px;border-radius:14px;background:var(--white);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:7px;line-height:1.05;text-align:left;font-size:15px;padding:0 6px;box-shadow:0 4px 0 #c3a577}
+#powers svg{width:28px;height:28px;flex:none}#powers small{display:block;font-size:13px;font-weight:500}
+#powers .off{background:#c9a99a;box-shadow:0 4px 0 #9c776a}#powers .armed{background:var(--sun);box-shadow:0 1px 0 #b57a12;transform:translateY(3px)}
+#cover{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:16px;background:rgba(23,30,42,.62);overflow:auto}
+.card{width:min(100%,380px);background:var(--white);color:var(--ink);border-radius:22px;padding:22px 20px;text-align:center;box-shadow:0 8px 0 #c3a577}
+.card h2{font-size:32px;font-weight:800;line-height:1.05;margin:0 0 10px}.card p{margin:0 0 14px}
+.card ul{list-style:none;margin:0 0 16px;padding:0;text-align:left;display:grid;gap:8px}
+.card .go{display:block;width:100%;min-height:54px;border-radius:16px;background:var(--red);color:var(--white);font-size:20px;box-shadow:0 4px 0 var(--deep);margin-bottom:12px}.go:disabled{opacity:.7}
+.card .plain{min-height:44px;padding:0 16px;border-radius:12px;background:#ecd9b8;color:var(--ink)}
+#logo{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 4px;margin:2px 0 14px}#logo i{flex-basis:100%}
+#logo span{width:38px;height:38px;border-radius:8px;background:#f6e8cd;box-shadow:0 4px 0 #c3a577,0 0 0 1px #e2cda3;font-size:25px;font-weight:800;line-height:41px}
+#logo span:nth-of-type(odd){transform:rotate(-5deg) translateY(2px)}#logo span:nth-of-type(3n){transform:rotate(6deg) translateY(-1px)}
+#logo .y{background:var(--sun);box-shadow:0 4px 0 #b57a12}#logo .r{background:#d6452f;color:var(--white);box-shadow:0 4px 0 #8e2517}
+.tag{font-size:20px;font-weight:800;line-height:1.2}
+#overScore{font-size:56px;font-weight:800;line-height:1;color:var(--red);margin-bottom:8px}
+#keys{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-bottom:14px}#keys button{min-height:46px;border-radius:10px;background:#f3dfba;color:var(--ink);font-size:20px;box-shadow:0 3px 0 #c3a577}
+.credit{font-size:13px;margin:12px 0 0!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Wordalanche</h1>
+    <p>Nivå<b id="level">1</b></p><p>Rekord<b id="best">0</b></p><p>Poäng<b id="score">0</b></p>
+    <button id="stop" aria-label="Pausa"><i></i></button>
+  </header>
+  <div id="strip"><div id="line" aria-live="polite">Dra över bokstäver som bildar ord</div><div id="combo"></div></div>
+  <div id="frame"><div id="window"><canvas id="board" aria-label="Spelplan"></canvas></div></div>
+  <div id="powers">
+    <div id="purse"><b id="coins">0</b>mynt</div>
+    <button id="bomb"><svg viewBox="0 0 28 28"><circle cx="12" cy="17" r="9" fill="#2a1a12"/><path d="M17 10l4-4" stroke="#2a1a12" stroke-width="4"/><path d="M21 6q3-4 5 0" stroke="#b57a12" stroke-width="2" fill="none"/><circle cx="25.500" cy="6.500" r="2.300" fill="#d6452f"/><path d="M7 15q1-4 5-4" stroke="#fff6e6" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Bomb<small>30</small></span></button>
+    <button id="freeze"><svg viewBox="0 0 28 28" stroke="#23749b" stroke-width="2.600" stroke-linecap="round" fill="none"><path d="M14 2v24M3.600 8l20.800 12M24.400 8L3.600 20M10.500 4.500L14 8l3.500-3.500M10.500 23.500L14 20l3.500 3.500"/></svg><span>Frys<small>40</small></span></button>
+    <button id="swap"><svg viewBox="0 0 28 28" stroke="#2f8a5b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 10h18l-5-5M24 18H6l5 5"/></svg><span>Byt<small>25</small></span></button>
+  </div>
+  <div id="cover">
+    <section class="card" id="start">
+      <div id="logo" role="img" aria-label="Wordalanche"><span class="r">W</span><span>O</span><span>R</span><span>D</span><i></i><span>A</span><span>L</span><span>A</span><span>N</span><span class="r">C</span><span class="y">H</span><span>E</span></div>
+      <p class="tag">Stava snabbt eller begravs.</p>
+      <ul>
+        <li>Dra fingret över bokstäver som ligger intill varandra, även snett.</li>
+        <li>Långa ord och ovanliga bokstäver ger mest poäng.</li>
+        <li>Varje ord ger mynt till bomber, frysning och bokstavsbyten.</li>
+        <li>Når en stapel toppen är spelet slut.</li>
+      </ul>
+      <button class="go" id="play" disabled>Laddar ordlistan…</button>
+      <b id="startBest"></b>
+      <p class="credit">Ordlista: Göran Andersson (LGPL). Ordfrekvens: wordfreq (CC BY-SA 4.0).</p>
+    </section>
+    <section class="card" id="pause" hidden><h2>Paus</h2><button class="go" id="resume">Fortsätt</button><button class="plain" id="restart">Börja om</button> <button class="plain" id="sound">Ljud: på</button></section>
+    <section class="card" id="over" hidden><h2 id="overTitle"></h2><div id="overScore"></div><p id="overInfo"></p><button class="go" id="again">Spela igen</button></section>
+    <section class="card" id="letters" hidden><h2 id="lettersTitle">Byt mot</h2><div id="keys"></div><button class="plain" id="cancel">Avbryt</button></section>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

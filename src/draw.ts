@@ -1,0 +1,161 @@
+import { COLS, Cell, Game, ROWS, Tile } from "./game.js";
+import { VALUE } from "./words.js";
+
+interface Bit { x: number; y: number; vx: number; vy: number; life: number; size: number; color: string; spin: number }
+interface Note { x: number; y: number; text: string; life: number; size: number }
+const INK = "#2a1a12";
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Tile colour tells you how valuable the letter is: birch, yellow, red. */
+function paint(ch: string): [face: string, side: string, ink: string] {
+  const v = VALUE[ch];
+  return v >= 7 ? ["#d6452f", "#8e2517", "#fff6e6"] : v >= 3 ? ["#f3b93a", "#b57a12", INK] : ["#f6e8cd", "#c3a577", INK];
+}
+
+export class Painter {
+  private g: CanvasRenderingContext2D;
+  private bits: Bit[] = [];
+  private notes: Note[] = [];
+  private wrong = new Map<Tile, number>();
+  private shake = 0;
+  private time = 0;
+  private back = document.createElement("canvas");
+  size = 40;
+
+  constructor(private el: HTMLCanvasElement) { this.g = el.getContext("2d")!; }
+
+  resize(boxW: number, boxH: number) {
+    const dpr = Math.min(3, devicePixelRatio || 1);
+    this.size = Math.max(20, Math.floor(Math.min(boxW / COLS, boxH / ROWS)));
+    const w = this.size * COLS, h = this.size * ROWS;
+    for (const c of [this.el, this.back]) { c.width = w * dpr; c.height = h * dpr; c.getContext("2d")!.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    this.el.style.width = w + "px"; this.el.style.height = h + "px";
+    this.scenery(this.back.getContext("2d")!, w, h);
+  }
+
+  /** The winter dusk seen through the window. */
+  private scenery(g: CanvasRenderingContext2D, w: number, h: number) {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#17324a"); sky.addColorStop(1, "#4f7f92");
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#dfeaf0";
+    for (let i = 0; i < 34; i++) {
+      g.globalAlpha = 0.15 + (i % 5) * 0.08;
+      g.beginPath(); g.arc((i * 97.3) % w, (i * 61.7) % (h * 0.6), 0.8 + (i % 3) * 0.5, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = "#f7e7c0"; g.beginPath(); g.arc(w * 0.78, h * 0.16, w * 0.085, 0, 7); g.fill();
+    const hill = (y: number, amp: number, f: number, color: string) => {
+      g.fillStyle = color; g.beginPath(); g.moveTo(0, h);
+      for (let x = 0; x <= w; x += 6) g.lineTo(x, h * y + Math.sin(x / w * f + f) * h * amp);
+      g.lineTo(w, h); g.fill();
+    };
+    hill(0.6, 0.05, 5, "#3f6c80"); hill(0.72, 0.035, 7, "#2f586b");
+    g.fillStyle = "#1f4152";
+    for (let i = 0; i < 16; i++) {
+      const x = i / 15 * w, s = h * (0.09 + (i * 7 % 5) * 0.018), y = h * 0.86;
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x, y - s + k * s * 0.25); g.lineTo(x - s * (0.14 + k * 0.08), y - s * 0.55 + k * s * 0.28); g.lineTo(x + s * (0.14 + k * 0.08), y - s * 0.55 + k * s * 0.28); g.fill(); }
+    }
+    hill(0.86, 0.012, 9, "#c9dde4");
+    g.strokeStyle = "rgba(255,255,255,.05)"; g.lineWidth = 1;
+    for (let x = 1; x < COLS; x++) { g.beginPath(); g.moveTo(x * this.size, 0); g.lineTo(x * this.size, h); g.stroke(); }
+  }
+
+  /** Tile under a point of the canvas, with some room at the corners so diagonals are easy to draw. */
+  pick(game: Game, px: number, py: number, loose: boolean): Tile | null {
+    const s = this.size, col = Math.floor(px / s);
+    const t = game.cols[col]?.find(t => py >= (ROWS - 1 - t.y) * s && py < (ROWS - t.y) * s);
+    if (!t) return null;
+    if (loose && Math.hypot(px - (col + 0.5) * s, py - (ROWS - 0.5 - t.y) * s) > s * 0.43) return null;
+    return t;
+  }
+
+  private center(col: number, row: number): [number, number] { return [(col + 0.5) * this.size, (ROWS - 0.5 - row) * this.size]; }
+
+  burst(cells: Cell[], power = 1) {
+    if (calm.matches) return;
+    for (const c of cells) {
+      const [x, y] = this.center(c.col, c.row), [face, side] = paint(c.ch);
+      for (let i = 0; i < 9; i++) {
+        const a = Math.random() * 6.3, v = (60 + Math.random() * 190) * power;
+        this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, life: 0.5 + Math.random() * 0.35, size: this.size * (0.08 + Math.random() * 0.13), color: i % 3 ? face : side, spin: Math.random() * 6 });
+      }
+    }
+    if (power > 1) this.shake = 0.35;
+  }
+  note(cells: Cell[], text: string, big: boolean) {
+    const at = cells.map(c => this.center(c.col, c.row));
+    const w = this.size * COLS, size = this.size * (big ? 0.72 : 0.5), half = text.length * size * 0.3;
+    this.notes.push({ x: Math.min(w - half, Math.max(half, at.reduce((s, p) => s + p[0], 0) / at.length)), y: Math.max(size * 2, at.reduce((s, p) => s + p[1], 0) / at.length), text, life: 1.3, size });
+  }
+  reject(tiles: Tile[]) { for (const t of tiles) this.wrong.set(t, 0.35); }
+
+  frame(game: Game, dt: number, aiming: boolean) {
+    const g = this.g, s = this.size, w = s * COLS, h = s * ROWS;
+    this.time += dt;
+    this.shake = Math.max(0, this.shake - dt);
+    g.save();
+    g.drawImage(this.back, 0, 0, w, h);
+    if (this.shake > 0) g.translate(Math.sin(this.time * 90) * this.shake * 14, Math.cos(this.time * 70) * this.shake * 10);
+
+    game.cols.forEach((c, x) => {
+      if (c.length < ROWS - 2) return;
+      g.fillStyle = `rgba(214,69,47,${0.22 + (calm.matches ? 0 : Math.sin(this.time * 6) * 0.1)})`;
+      g.fillRect(x * s, 0, s, h);
+    });
+    for (const f of game.falling) this.tile(f.tile, f.col, 0, game.frozen > 0);
+    const chosen = new Set(game.path), ok = game.valid;
+    game.cols.forEach((c, x) => c.forEach(t => this.tile(t, x, chosen.has(t) ? (ok ? 2 : 1) : 0, false, aiming)));
+
+    if (game.path.length > 1) {
+      g.strokeStyle = ok ? "rgba(20,120,84,.6)" : "rgba(23,50,74,.4)"; g.lineWidth = s * 0.13; g.lineCap = g.lineJoin = "round";
+      g.beginPath();
+      for (const t of game.path) { const p = game.where(t); if (p) g.lineTo((p[0] + 0.5) * s, (ROWS - 0.5 - t.y) * s); }
+      g.stroke();
+    }
+    for (const [t, l] of this.wrong) l - dt > 0 ? this.wrong.set(t, l - dt) : this.wrong.delete(t);
+
+    if (game.frozen > 0) {
+      g.fillStyle = "rgba(190,228,245,.2)"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#e9f8ff"; g.fillRect(0, 0, w * game.frozen / 10, s * 0.12);
+    }
+    this.bits = this.bits.filter(b => (b.life -= dt) > 0);
+    for (const b of this.bits) {
+      b.vy += 620 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.spin += dt * 8;
+      g.save(); g.globalAlpha = Math.min(1, b.life * 3); g.translate(b.x, b.y); g.rotate(b.spin);
+      g.fillStyle = b.color; g.fillRect(-b.size / 2, -b.size / 2, b.size, b.size); g.restore();
+    }
+    this.notes = this.notes.filter(n => (n.life -= dt) > 0);
+    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+    for (const n of this.notes) {
+      g.globalAlpha = Math.min(1, n.life * 2);
+      g.font = `800 ${n.size}px "Baloo 2", system-ui, sans-serif`;
+      const y = n.y - (1.3 - n.life) * s * 0.8;
+      g.lineWidth = n.size * 0.22; g.strokeStyle = "#17324a"; g.strokeText(n.text, n.x, y);
+      g.fillStyle = "#fff6e6"; g.fillText(n.text, n.x, y);
+    }
+    g.restore();
+  }
+
+  private tile(t: Tile, col: number, mark: 0 | 1 | 2, icy: boolean, aim = false) {
+    const g = this.g, s = this.size, bad = this.wrong.get(t);
+    let x = col * s, y = (ROWS - 1 - t.y) * s;
+    if (bad && !calm.matches) x += Math.sin(bad * 60) * s * 0.06;
+    let [face, side, ink] = paint(t.ch);
+    if (icy) [face, side, ink] = ["#d5eef9", "#86b5c9", "#17324a"];
+    if (mark === 1) [face, side, ink] = ["#ffffff", "#9fb9c6", "#17324a"];
+    if (mark === 2) [face, side, ink] = ["#8fdcae", "#2f8a5b", "#0d3a26"];
+    if (bad) [face, side, ink] = ["#f2a191", "#a33a28", INK];
+    const m = s * 0.045, d = s * 0.09, r = s * 0.17, sink = mark ? d * 0.6 : 0;
+    g.fillStyle = side; this.round(x + m, y + m + sink, s - 2 * m, s - 2 * m - sink, r);
+    g.fillStyle = face; this.round(x + m, y + m + sink, s - 2 * m, s - 2 * m - d, r);
+    g.fillStyle = "rgba(255,255,255,.35)"; this.round(x + m + r * 0.7, y + m * 1.8 + sink, s - 2 * m - r * 1.4, s * 0.045, s * 0.02);
+    if (aim) { g.strokeStyle = "#fff6e6"; g.lineWidth = 2; g.beginPath(); g.roundRect(x + m, y + m, s - 2 * m, s - 2 * m, r); g.stroke(); }
+    g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    g.font = `700 ${s * 0.56}px "Baloo 2", system-ui, sans-serif`;
+    g.fillText(t.ch.toUpperCase(), x + s * 0.47, y + s * 0.67 + sink);
+    g.font = `700 ${s * 0.21}px "Baloo 2", system-ui, sans-serif`;
+    g.fillText(String(VALUE[t.ch]), x + s * 0.81, y + s * 0.82 + sink * 0.6);
+  }
+  private round(x: number, y: number, w: number, h: number, r: number) { const g = this.g; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+}

@@ -1,0 +1,154 @@
+import { Game, GameEvent, PRICE, Power, Saved, Tile } from "./game.js";
+import { Painter } from "./draw.js";
+import { sound, tone, wake } from "./sound.js";
+import { Dictionary, LETTERS, wordValue } from "./words.js";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+const sv = (n: number) => n.toLocaleString("sv-SE");
+
+const canvas = $<HTMLCanvasElement>("board"), painter = new Painter(canvas);
+let dict: Dictionary | null = null, game: Game | null = null, paused = true;
+let armed: "bomb" | "swap" | null = null, swapping: Tile | null = null;
+// The "ordras." keys are from the working name; kept so saved records survive.
+let record = Number(read("ordras.best")) || 0, message = "", messageLeft = 0;
+
+function show(id: string | null) {
+  for (const p of ["start", "pause", "over", "letters"]) $(p).hidden = p !== id;
+  paused = id !== null;
+  $("cover").hidden = id === null;
+}
+function say(text: string, time = 1.6) { message = text; messageLeft = time; }
+function arm(p: typeof armed) { armed = p; if (game) game.path = []; }
+
+function onEvent(e: GameEvent) {
+  if (e.type === "word") {
+    painter.burst(e.cells);
+    painter.note(e.cells, "+" + sv(e.points), e.points >= 300);
+    say(`${e.word.toUpperCase()} +${sv(e.points)}${e.combo > 1 ? `, kombo ${e.combo}` : ""}`);
+    for (let i = 0; i < Math.min(6, e.word.length); i++) tone(392 * 2 ** ([0, 4, 7, 12, 16, 19][i] / 12) * (1 + (e.combo - 1) * 0.06), 0.16, "triangle", 0.12, i * 0.055);
+    navigator.vibrate?.(20);
+  } else if (e.type === "wrong") {
+    painter.reject(e.tiles);
+    say(e.word.length < 3 ? "Minst tre bokstäver" : `${e.word.toUpperCase()} finns inte i ordlistan`);
+    tone(170, 0.16, "square", 0.05, 0, 0.7);
+  } else if (e.type === "blast") { painter.burst(e.cells, 2); tone(130, 0.45, "sawtooth", 0.16, 0, 0.25); navigator.vibrate?.(60); }
+  else if (e.type === "land") tone(120, 0.06, "sine", 0.09, 0, 0.6);
+  else if (e.type === "freeze") { tone(1400, 0.4, "sine", 0.07, 0, 1.5); say("Fryst i 10 sekunder"); }
+  else if (e.type === "level") { say(`Nivå ${e.level}! Nu går det fortare`, 2.2); tone(523, 0.12); tone(784, 0.2, "triangle", 0.12, 0.12); }
+  else if (e.type === "over") finish();
+}
+
+function finish() {
+  const g = game!, isRecord = g.score > record;
+  if (isRecord) { record = g.score; store("ordras.best", String(record)); }
+  $("overTitle").textContent = isRecord ? "Nytt rekord!" : "Raset nådde toppen";
+  $("overScore").textContent = sv(g.score);
+  $("overInfo").textContent = g.words ? `${g.words} ord. Bästa ordet var ${g.bestWord.toUpperCase()} med ${sv(g.bestPoints)} poäng.` : "Inga ord den här gången.";
+  tone(300, 0.7, "triangle", 0.14, 0, 0.3);
+  arm(null); show("over");
+}
+function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved); arm(null); message = ""; show(null); }
+
+/* Input: drag across letters, or tap them one by one and tap the last one again to send. */
+let dragging = false, moved = false, tapSend = false;
+const at = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
+canvas.addEventListener("pointerdown", e => {
+  if (!game || paused || dragging) return;
+  e.preventDefault(); wake();
+  const t = painter.pick(game, ...at(e), false);
+  if (!t) { if (armed) arm(null); game.path = []; return; }
+  if (armed === "bomb") { game.bomb(t); arm(null); return; }
+  if (armed === "swap") { swapping = t; arm(null); $("lettersTitle").textContent = `Byt ${t.ch.toUpperCase()} mot`; show("letters"); return; }
+  canvas.setPointerCapture(e.pointerId);
+  dragging = true; moved = false;
+  const last = game.path[game.path.length - 1];
+  tapSend = last === t;
+  if (tapSend) return;
+  if (last && (game.path.includes(t) || !game.near(last, t))) game.path = [];
+  game.touch(t); tone(440 + game.path.length * 40, 0.05, "sine", 0.06);
+});
+canvas.addEventListener("pointermove", e => {
+  if (!dragging || !game || paused) return;
+  const n = game.path.length, list = e.getCoalescedEvents?.() ?? [];
+  for (const m of list.length ? list : [e]) {
+    const t = painter.pick(game, ...at(m), true);
+    if (t && t !== game.path[game.path.length - 1]) game.touch(t);
+  }
+  if (game.path.length !== n) { moved = true; tone(440 + game.path.length * 40, 0.05, "sine", 0.06); }
+});
+function release() { if (!dragging) return; dragging = false; if (game && !paused && (moved || tapSend)) game.submit(); }
+canvas.addEventListener("pointerup", release);
+canvas.addEventListener("pointercancel", () => { dragging = false; if (game) game.path = []; });
+for (const t of ["touchstart", "touchmove"]) canvas.addEventListener(t, e => e.preventDefault(), { passive: false });
+
+for (const p of Object.keys(PRICE) as Power[]) $(p).addEventListener("click", () => {
+  if (!game || paused) return;
+  if (!game.can(p)) { say(p === "freeze" && game.frozen > 0 ? "Redan fryst" : `Kostar ${PRICE[p]} mynt, du har ${game.coins}`); return; }
+  if (p === "freeze") { game.freeze(); return; }
+  arm(armed === p ? null : p);
+});
+$("keys").append(...[...LETTERS].map(l => {
+  const b = document.createElement("button"); b.textContent = l.toUpperCase();
+  b.addEventListener("click", () => { if (game && swapping) game.swap(swapping, l); swapping = null; show(null); });
+  return b;
+}));
+$("cancel").addEventListener("click", () => { swapping = null; show(null); });
+$("play").addEventListener("click", () => { wake(); play(); });
+$("again").addEventListener("click", () => { wake(); play(); });
+$("restart").addEventListener("click", () => play());
+$("resume").addEventListener("click", () => { wake(); show(null); });
+const pause = () => { if (game && !paused) { dragging = false; game.path = []; arm(null); show("pause"); } };
+$("stop").addEventListener("click", pause);
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+sound.on = read("ordras.sound") !== "off";
+const label = () => { $("sound").textContent = sound.on ? "Ljud: på" : "Ljud: av"; };
+$("sound").addEventListener("click", () => { sound.on = !sound.on; store("ordras.sound", sound.on ? "on" : "off"); label(); });
+label();
+
+const set = (id: string, text: string) => { const e = $(id); if (e.textContent !== text) e.textContent = text; };
+function hud(dt: number) {
+  const g = game;
+  if (!g) return;
+  set("score", sv(g.score)); set("best", sv(Math.max(record, g.score))); set("coins", String(g.coins)); set("level", String(g.level));
+  messageLeft -= dt;
+  const line = $("line"), word = g.word.toUpperCase();
+  line.className = word ? (g.valid ? "good" : "typing") : "";
+  set("line", word ? (g.valid ? `${word}  ${sv(wordValue(g.word) * 10)}` : word)
+    : armed === "bomb" ? "Tryck där bomben ska smälla" : armed === "swap" ? "Tryck på bokstaven du vill byta"
+    : messageLeft > 0 ? message : g.combo > 0 && g.comboLeft > 0 ? "Hitta nästa ord snabbt för kombo" : "Dra över bokstäver som bildar ord");
+  $("combo").style.width = `${Math.max(0, g.comboLeft / 7 * 100)}%`;
+  for (const p of Object.keys(PRICE) as Power[]) {
+    const b = $(p); b.classList.toggle("off", !g.can(p)); b.classList.toggle("armed", armed === p);
+  }
+}
+const box = $("window");
+const fit = new ResizeObserver(() => painter.resize(box.clientWidth, box.clientHeight));
+fit.observe(box);
+
+let before = performance.now();
+function loop(now: number) {
+  const dt = Math.min(0.05, (now - before) / 1000); before = now;
+  if (game) { if (!paused) game.tick(dt); painter.frame(game, dt, armed !== null); hud(dt); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/** A new version of the page reloads it: hand the running game over. */
+const hot = (window as any).claude?.hot;
+hot?.snapshot?.(() => ({ game: game && !game.over ? game.save() : null }));
+
+async function boot(kept: { game?: Saved | null } | undefined) {
+  const button = $<HTMLButtonElement>("play");
+  set("startBest", record ? `Ditt rekord: ${sv(record)}` : "");
+  try {
+    const get = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return (await r.text()).split("\n"); };
+    const [all, common] = await Promise.all([get("words.txt"), get("common.txt")]);
+    dict = new Dictionary(all, common);
+    button.disabled = false; button.textContent = "Spela";
+    if (kept?.game) { play(kept.game); show("pause"); }
+  } catch { button.textContent = "Ordlistan kunde inte laddas"; }
+}
+hot?.ready ? hot.ready(boot) : void boot(hot?.data);
+(window as any).wordalanche = { get game() { return game; }, get dict() { return dict; }, painter };
