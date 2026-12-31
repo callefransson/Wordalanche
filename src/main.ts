@@ -201,12 +201,19 @@ $("forget").addEventListener("click", async () => {
   try { $("forgot").textContent = (await online.forget()).removed ? "Dina resultat är borttagna." : "Du har inga resultat på topplistan."; }
   catch (e) { $("forgot").textContent = problem(e); }
 });
+/** One of the drawn icons in index.html. */
+function icon(name: string) {
+  const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), u = document.createElementNS(NS, "use");
+  s.setAttribute("class", "ic"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", `#i-${name}`); s.append(u);
+  return s;
+}
 $("showMedals").addEventListener("click", () => {
   $("medalCount").textContent = `${progress.done.length} av ${ACHIEVEMENTS.length} klara`;
   $("medalList").replaceChildren(...ACHIEVEMENTS.map(a => {
     const li = document.createElement("li"), done = progress.done.includes(a.id), now = Math.min(progress[a.count], a.goal);
     li.className = done ? "done" : "";
     const add = (tag: string, text: string) => { const n = document.createElement(tag); n.textContent = text; li.append(n); return n; };
+    li.append(icon(done ? "medal" : "lock"));
     add("b", a.name); add("i", done ? "Klar" : `${sv(now)}/${sv(a.goal)}`); add("span", a.task); add("em", a.reward);
     const bar = add("u", ""); bar.style.setProperty("--w", `${now / a.goal * 100}%`);
     return li;
@@ -287,7 +294,7 @@ addEventListener("pagehide", saveRound);
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 sound.on = read("ordras.sound") !== "off";
 const switches = document.querySelectorAll(".sound");
-const label = () => { for (const b of switches) b.textContent = sound.on ? "Ljud: på" : "Ljud: av"; };
+const label = () => { for (const b of switches) { b.querySelector("span")!.textContent = sound.on ? "Ljud: på" : "Ljud: av"; b.querySelector("use")!.setAttribute("href", sound.on ? "#i-on" : "#i-off"); } };
 for (const b of switches) b.addEventListener("click", () => { sound.on = !sound.on; store("ordras.sound", sound.on ? "on" : "off"); label(); });
 label();
 
@@ -331,9 +338,9 @@ async function boot(kept: { game?: Saved | null } | undefined) {
     const get = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return (await r.text()).split("\n"); };
     const [all, common] = await Promise.all([get("words.txt"), get("common.txt")]);
     dict = new Dictionary(all, common);
-    button.disabled = go.disabled = false; button.textContent = "Nytt spel";
+    button.disabled = go.disabled = false; button.querySelector("span")!.textContent = "Nytt spel";
     if (kept?.game) { play(kept.game); show("pause"); }
-  } catch { button.textContent = "Ordlistan kunde inte laddas"; }
+  } catch { button.querySelector("span")!.textContent = "Ordlistan kunde inte laddas"; }
 }
 hot?.ready ? hot.ready(boot) : void boot(hot?.data);
 (window as any).wordalanche = { get game() { return game; }, get dict() { return dict; }, painter };
