@@ -1,5 +1,5 @@
-import { Game, GameEvent, PRICE, Power, Saved, Tile } from "./game.js";
-import { Painter } from "./draw.js";
+import { COLS, Game, GameEvent, PRICE, Power, ROWS, Saved, Tile } from "./game.js";
+import { Painter, scenery } from "./draw.js";
 import { stage } from "./stages.js";
 import { sound, tone, wake } from "./sound.js";
 import { Dictionary, LETTERS, wordValue } from "./words.js";
@@ -13,12 +13,26 @@ const canvas = $<HTMLCanvasElement>("board"), painter = new Painter(canvas);
 let dict: Dictionary | null = null, game: Game | null = null, paused = true;
 let armed: "bomb" | "swap" | null = null, swapping: Tile | null = null;
 // The "ordras." keys are from the working name; kept so saved records survive.
+/** The round in progress, saved so it survives closing the game. */
+function loadRound(): Saved | null {
+  try {
+    const s = JSON.parse(read("ordras.round") ?? "null") as Saved | null;
+    return s && Array.isArray(s.cols) && s.cols.length === COLS && s.cols.every(c => Array.isArray(c) && c.length < ROWS) ? s : null;
+  } catch { return null; }
+}
+function saveRound() { if (game && !game.over) store("ordras.round", JSON.stringify(game.save())); }
+function dropRound() { try { localStorage.removeItem("ordras.round"); } catch { /* private mode */ } }
+interface Stats { games: number; stage: number; word: string; points: number }
+const stats: Stats = { games: 0, stage: 0, word: "", points: 0 };
+try { Object.assign(stats, JSON.parse(read("ordras.stats") ?? "{}")); } catch { /* start fresh */ }
+
 let record = Number(read("ordras.best")) || 0, message = "", messageLeft = 0;
 
 function show(id: string | null) {
-  for (const p of ["start", "about", "pause", "over", "letters"]) $(p).hidden = p !== id;
-  paused = id !== null;
+  for (const p of ["howto", "about", "records", "confirm", "pause", "over", "letters"]) $(p).hidden = p !== id;
   $("cover").hidden = id === null;
+  $("menu").hidden = game !== null;
+  paused = id !== null || !game;
 }
 function say(text: string, time = 1.6) { message = text; messageLeft = time; }
 function arm(p: typeof armed) { armed = p; if (game) game.path = []; }
@@ -53,16 +67,47 @@ function enter(n: number, extra = "") {
   painter.announce(`Etapp ${n}`, [s.scene.name, ...(stricter ? [`Nu minst ${s.min} bokstäver`] : []), ...(extra ? [extra] : [])]);
 }
 
+/** Counts a finished or abandoned round towards the records. Returns true on a new best score. */
+function bank(s: Saved) {
+  const isRecord = s.score > record;
+  if (isRecord) { record = s.score; store("ordras.best", String(record)); }
+  if (s.words > 0) stats.games++;
+  stats.stage = Math.max(stats.stage, s.stage ?? 1);
+  if (s.bestPts > stats.points) { stats.points = s.bestPts; stats.word = s.best; }
+  store("ordras.stats", JSON.stringify(stats));
+  return isRecord;
+}
+
+/** The main menu. Any round in progress is saved first. */
+function menu() {
+  saveRound();
+  game = null; arm(null);
+  const s = loadRound();
+  $("continue").hidden = !s;
+  $("play").className = s ? "second" : "first";
+  if (s) $("saved").textContent = `Etapp ${s.stage ?? 1}, ${sv(s.score)} poäng`;
+  show(null);
+  backdrop();
+}
+function backdrop() {
+  const c = $<HTMLCanvasElement>("sky"), w = innerWidth, h = innerHeight, dpr = Math.min(3, devicePixelRatio || 1);
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext("2d")!;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  scenery(g, w, h, stage(loadRound()?.stage ?? 1).scene);
+}
+addEventListener("resize", () => { if (!game) backdrop(); });
+
 function finish() {
-  const g = game!, isRecord = g.score > record;
-  if (isRecord) { record = g.score; store("ordras.best", String(record)); }
+  const g = game!, isRecord = bank(g.save());
+  dropRound();
   $("overTitle").textContent = isRecord ? "Nytt rekord!" : "Raset nådde toppen";
   $("overScore").textContent = sv(g.score);
   $("overInfo").textContent = g.words ? `Du nådde etapp ${g.stage} och hittade ${g.words} ord. Bästa ordet var ${g.bestWord.toUpperCase()} med ${sv(g.bestPoints)} poäng.` : "Inga ord den här gången.";
   tone(300, 0.7, "triangle", 0.14, 0, 0.3);
   arm(null); show("over");
 }
-function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved); enter(game.stage); arm(null); message = ""; show(null); }
+function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved); enter(game.stage); arm(null); message = ""; show(null); saveRound(); }
 
 /* Input: drag across letters, or tap them one by one and tap the last one again to send. */
 let dragging = false, moved = false, tapSend = false;
@@ -108,18 +153,36 @@ $("keys").append(...[...LETTERS].map(l => {
   return b;
 }));
 $("cancel").addEventListener("click", () => { swapping = null; show(null); });
-$("play").addEventListener("click", () => { wake(); play(); });
+$("continue").addEventListener("click", () => { wake(); play(loadRound() ?? undefined); });
+$("play").addEventListener("click", () => {
+  wake();
+  const s = loadRound();
+  if (!s) { play(); return; }
+  $("confirmInfo").textContent = `Du har en sparad omgång på etapp ${s.stage ?? 1} med ${sv(s.score)} poäng. Den försvinner om du börjar en ny.`;
+  show("confirm");
+});
+$("fresh").addEventListener("click", () => { const s = loadRound(); if (s) bank(s); play(); });
+$("showRecords").addEventListener("click", () => {
+  $("recordScore").textContent = sv(record);
+  $("recordInfo").replaceChildren(...[["Högsta etapp", stats.stage || "–"], ["Bästa ord", stats.word ? `${stats.word.toUpperCase()}, ${sv(stats.points)} poäng` : "–"], ["Spelade omgångar", sv(stats.games)]]
+    .flatMap(([k, v]) => { const a = document.createElement("dt"), b = document.createElement("dd"); a.textContent = String(k); b.textContent = String(v); return [a, b]; }));
+  show("records");
+});
+$("showHowto").addEventListener("click", () => show("howto"));
 $("credits").addEventListener("click", () => show("about"));
-$("back").addEventListener("click", () => show("start"));
+for (const b of document.querySelectorAll(".back")) b.addEventListener("click", () => show(null));
+for (const b of document.querySelectorAll(".home")) b.addEventListener("click", menu);
 $("again").addEventListener("click", () => { wake(); play(); });
-$("restart").addEventListener("click", () => play());
+$("restart").addEventListener("click", () => { if (game) bank(game.save()); play(); });
 $("resume").addEventListener("click", () => { wake(); show(null); });
-const pause = () => { if (game && !paused) { dragging = false; game.path = []; arm(null); show("pause"); } };
+const pause = () => { if (game && !paused) { dragging = false; game.path = []; arm(null); show("pause"); saveRound(); } };
 $("stop").addEventListener("click", pause);
+addEventListener("pagehide", saveRound);
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 sound.on = read("ordras.sound") !== "off";
-const label = () => { $("sound").textContent = sound.on ? "Ljud: på" : "Ljud: av"; };
-$("sound").addEventListener("click", () => { sound.on = !sound.on; store("ordras.sound", sound.on ? "on" : "off"); label(); });
+const switches = document.querySelectorAll(".sound");
+const label = () => { for (const b of switches) b.textContent = sound.on ? "Ljud: på" : "Ljud: av"; };
+for (const b of switches) b.addEventListener("click", () => { sound.on = !sound.on; store("ordras.sound", sound.on ? "on" : "off"); label(); });
 label();
 
 const set = (id: string, text: string) => { const e = $(id); if (e.textContent !== text) e.textContent = text; };
@@ -142,10 +205,10 @@ const box = $("window");
 const fit = new ResizeObserver(() => painter.resize(box.clientWidth, box.clientHeight));
 fit.observe(box);
 
-let before = performance.now();
+let before = performance.now(), sinceSave = 0;
 function loop(now: number) {
   const dt = Math.min(0.05, (now - before) / 1000); before = now;
-  if (game) { if (!paused) game.tick(dt); painter.frame(game, dt, armed !== null); hud(dt); }
+  if (game) { if (!paused) { game.tick(dt); if ((sinceSave += dt) > 1) { sinceSave = 0; saveRound(); } } painter.frame(game, dt, armed !== null); hud(dt); }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -155,13 +218,13 @@ const hot = (window as any).claude?.hot;
 hot?.snapshot?.(() => ({ game: game && !game.over ? game.save() : null }));
 
 async function boot(kept: { game?: Saved | null } | undefined) {
-  const button = $<HTMLButtonElement>("play");
-  set("startBest", record ? `Ditt rekord: ${sv(record)}` : "");
+  const button = $<HTMLButtonElement>("play"), go = $<HTMLButtonElement>("continue");
+  menu();
   try {
     const get = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return (await r.text()).split("\n"); };
     const [all, common] = await Promise.all([get("words.txt"), get("common.txt")]);
     dict = new Dictionary(all, common);
-    button.disabled = false; button.textContent = "Spela";
+    button.disabled = go.disabled = false; button.textContent = "Nytt spel";
     if (kept?.game) { play(kept.game); show("pause"); }
   } catch { button.textContent = "Ordlistan kunde inte laddas"; }
 }

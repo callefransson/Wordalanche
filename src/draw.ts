@@ -13,6 +13,32 @@ function paint(ch: string): [face: string, side: string, ink: string] {
   return v >= 7 ? ["#d6452f", "#8e2517", "#fff6e6"] : v >= 3 ? ["#f3b93a", "#b57a12", INK] : ["#f6e8cd", "#c3a577", INK];
 }
 
+/** The winter view through the window, in the colours of the stage. */
+export function scenery(g: CanvasRenderingContext2D, w: number, h: number, c: Scene) {
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, c.sky[0]); sky.addColorStop(1, c.sky[1]);
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#dfeaf0";
+  for (let i = 0; i < 34; i++) {
+    g.globalAlpha = 0.15 + (i % 5) * 0.08;
+    g.beginPath(); g.arc((i * 97.3) % w, (i * 61.7) % (h * 0.6), 0.8 + (i % 3) * 0.5, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = c.orb; g.beginPath(); g.arc(w * 0.78, h * 0.16, w * 0.085, 0, 7); g.fill();
+  const hill = (y: number, amp: number, f: number, color: string) => {
+    g.fillStyle = color; g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x < w + 6; x += 6) g.lineTo(x, h * y + Math.sin(x / w * f + f) * h * amp);
+    g.lineTo(w, h); g.fill();
+  };
+  hill(0.6, 0.05, 5, c.far); hill(0.72, 0.035, 7, c.near);
+  g.fillStyle = c.trees;
+  for (let i = 0; i < 16; i++) {
+    const x = i / 15 * w, s = h * (0.09 + (i * 7 % 5) * 0.018), y = h * 0.86;
+    for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x, y - s + k * s * 0.25); g.lineTo(x - s * (0.14 + k * 0.08), y - s * 0.55 + k * s * 0.28); g.lineTo(x + s * (0.14 + k * 0.08), y - s * 0.55 + k * s * 0.28); g.fill(); }
+  }
+  hill(0.86, 0.012, 9, c.ground);
+}
+
 export class Painter {
   private g: CanvasRenderingContext2D;
   private bits: Bit[] = [];
@@ -36,7 +62,7 @@ export class Painter {
     for (const c of [this.el, this.back, this.old]) { c.width = w * dpr; c.height = h * dpr; c.getContext("2d")!.setTransform(dpr, 0, 0, dpr, 0, 0); }
     this.el.style.width = w + "px"; this.el.style.height = h + "px";
     this.fade = 0;
-    this.scenery(this.back.getContext("2d")!, w, h);
+    this.view(w, h);
   }
 
   /** Changes the view outside the window, fading from the last one. */
@@ -44,34 +70,13 @@ export class Painter {
     if (s === this.scene) return;
     this.scene = s; this.fade = 1;
     [this.old, this.back] = [this.back, this.old];
-    this.scenery(this.back.getContext("2d")!, this.size * COLS, this.size * ROWS);
+    this.view(this.size * COLS, this.size * ROWS);
   }
   announce(big: string, lines: string[]) { this.title = { big, lines, life: 2.6 }; }
 
-  /** The winter view through the window, in the colours of the stage. */
-  private scenery(g: CanvasRenderingContext2D, w: number, h: number) {
-    const c = this.scene, sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, c.sky[0]); sky.addColorStop(1, c.sky[1]);
-    g.fillStyle = sky; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#dfeaf0";
-    for (let i = 0; i < 34; i++) {
-      g.globalAlpha = 0.15 + (i % 5) * 0.08;
-      g.beginPath(); g.arc((i * 97.3) % w, (i * 61.7) % (h * 0.6), 0.8 + (i % 3) * 0.5, 0, 7); g.fill();
-    }
-    g.globalAlpha = 1;
-    g.fillStyle = c.orb; g.beginPath(); g.arc(w * 0.78, h * 0.16, w * 0.085, 0, 7); g.fill();
-    const hill = (y: number, amp: number, f: number, color: string) => {
-      g.fillStyle = color; g.beginPath(); g.moveTo(0, h);
-      for (let x = 0; x <= w; x += 6) g.lineTo(x, h * y + Math.sin(x / w * f + f) * h * amp);
-      g.lineTo(w, h); g.fill();
-    };
-    hill(0.6, 0.05, 5, c.far); hill(0.72, 0.035, 7, c.near);
-    g.fillStyle = c.trees;
-    for (let i = 0; i < 16; i++) {
-      const x = i / 15 * w, s = h * (0.09 + (i * 7 % 5) * 0.018), y = h * 0.86;
-      for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x, y - s + k * s * 0.25); g.lineTo(x - s * (0.14 + k * 0.08), y - s * 0.55 + k * s * 0.28); g.lineTo(x + s * (0.14 + k * 0.08), y - s * 0.55 + k * s * 0.28); g.fill(); }
-    }
-    hill(0.86, 0.012, 9, c.ground);
+  private view(w: number, h: number) {
+    const g = this.back.getContext("2d")!;
+    scenery(g, w, h, this.scene);
     g.strokeStyle = "rgba(255,255,255,.05)"; g.lineWidth = 1;
     for (let x = 1; x < COLS; x++) { g.beginPath(); g.moveTo(x * this.size, 0); g.lineTo(x * this.size, h); g.stroke(); }
   }

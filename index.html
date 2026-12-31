@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Wordalanche</title>
-<meta name="claude:search" content="Wordalanche is a Swedish word puzzle game for the phone. Letter tiles fall and pile up like Tetris; you drag across neighbouring letters to spell words, which clears them and scores more for long words and rare letters. The game starts easy and gets harder through stages, each with its own colours. Coins buy a bomb, a freeze and a letter swap. It looks like wooden letter blocks in a white window on a wooden cottage wall in winter. Similar to Boggle or a falling-letters game.">
+<meta name="claude:search" content="Wordalanche is a Swedish word puzzle game for the phone. Letter tiles fall and pile up like Tetris; you drag across neighbouring letters to spell words, which clears them and scores more for long words and rare letters. It has a main menu, saves the round in progress, starts easy and gets harder through stages, each with its own colours. Coins buy a bomb, a freeze and a letter swap. It looks like wooden letter blocks in a white window on a wooden cottage wall in winter. Similar to Boggle or a falling-letters game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <style>
@@ -42,16 +42,41 @@ header p{margin:0;font-size:13px;line-height:1.1;text-align:right}header b{displ
 .card .go{display:block;width:100%;min-height:54px;border-radius:16px;background:var(--red);color:var(--white);font-size:20px;box-shadow:0 4px 0 var(--deep);margin-bottom:12px}.go:disabled{opacity:.7}
 .card .plain{min-height:44px;padding:0 16px;border-radius:12px;background:#ecd9b8;color:var(--ink)}
 #logo{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 4px;margin:2px 0 14px}#logo i{flex-basis:100%}
-#logo span{width:38px;height:38px;border-radius:8px;background:#f6e8cd;box-shadow:0 4px 0 #c3a577,0 0 0 1px #e2cda3;font-size:25px;font-weight:800;line-height:41px}
+#logo span{width:38px;height:38px;border-radius:8px;background:#f6e8cd;box-shadow:0 4px 0 #c3a577,0 0 0 1px #e2cda3;font-size:25px;font-weight:800;line-height:41px;color:var(--ink);text-align:center}
 #logo span:nth-of-type(odd){transform:rotate(-5deg) translateY(2px)}#logo span:nth-of-type(3n){transform:rotate(6deg) translateY(-1px)}
 #logo .y{background:var(--sun);box-shadow:0 4px 0 #b57a12}#logo .r{background:#d6452f;color:var(--white);box-shadow:0 4px 0 #8e2517}
 .tag{font-size:20px;font-weight:800;line-height:1.2}
-#overScore{font-size:56px;font-weight:800;line-height:1;color:var(--red);margin-bottom:8px}
+.big{font-size:56px;font-weight:800;line-height:1;color:var(--red);margin-bottom:8px}
 #keys{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-bottom:14px}#keys button{min-height:46px;border-radius:10px;background:#f3dfba;color:var(--ink);font-size:20px;box-shadow:0 3px 0 #c3a577}
-#about{text-align:left}#about h2{text-align:center}#about a{color:var(--red);font-weight:700}#startBest{display:block;margin-bottom:10px}#startBest:empty{display:none}
+#about{text-align:left}#about h2{text-align:center}#about a{color:var(--red);font-weight:700}
 </style>
 </head>
 <body>
+<style>
+#menu{position:fixed;inset:0;z-index:1;overflow:hidden;background:#17324a}
+#sky{position:absolute;inset:0;width:100%;height:100%}
+#menu main{position:relative;height:100%;max-width:360px;margin:auto;padding:16px 20px;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:auto}
+#menu .tag{text-align:center;margin:0 0 min(5vh,36px);text-shadow:0 2px 6px rgba(0,0,0,.45)}
+#menu button{border-radius:16px;min-height:52px;font-size:18px;background:var(--white);color:var(--ink);box-shadow:0 4px 0 #c3a577;flex:none}
+#menu .first{min-height:64px;font-size:23px;line-height:1.15;background:var(--sun);box-shadow:0 5px 0 #b57a12}#menu .first small{display:block;font-size:15px;font-weight:500}
+#menu button:disabled{opacity:.75}
+#menu .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}#menu .pair button{font-size:16px;min-height:48px}
+#rain span{position:absolute;top:-60px;width:44px;height:44px;border-radius:9px;background:#f6e8cd;color:var(--ink);box-shadow:0 5px 0 #c3a577;font-size:28px;font-weight:800;line-height:48px;text-align:center;opacity:0;animation:rain linear infinite}
+@keyframes rain{0%{opacity:.9;transform:translateY(0) rotate(-8deg)}100%{opacity:.9;transform:translateY(calc(100vh + 120px)) rotate(14deg)}}
+.wide{display:block;width:100%;margin-top:10px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 18px;text-align:left}dd{margin:0;text-align:right;font-weight:700}
+</style>
+<div id="menu">
+  <canvas id="sky"></canvas>
+  <div id="rain" aria-hidden="true"><span style="left:4%;animation-duration:11s;animation-delay:-2s">S</span><span style="left:20%;animation-duration:15s;animation-delay:-9s">N</span><span style="left:38%;animation-duration:12s;animation-delay:-6s">Ö</span><span style="left:57%;animation-duration:16s;animation-delay:-13s">R</span><span style="left:74%;animation-duration:10s;animation-delay:-4s">A</span><span style="left:87%;animation-duration:14s;animation-delay:-11s">S</span></div>
+  <main>
+    <div id="logo" role="img" aria-label="Wordalanche"><span class="r">W</span><span>O</span><span>R</span><span>D</span><i></i><span>A</span><span>L</span><span>A</span><span>N</span><span class="r">C</span><span class="y">H</span><span>E</span></div>
+    <p class="tag">Stava snabbt eller bli begravd.</p>
+    <button class="first" id="continue" disabled hidden>Fortsätt<small id="saved"></small></button>
+    <button class="first" id="play" disabled>Laddar ordlistan…</button>
+    <div class="pair"><button id="showRecords">Rekord</button><button id="showHowto">Så spelar du</button><button class="sound">Ljud: på</button><button id="credits">Om spelet</button></div>
+  </main>
+</div>
 <div id="app">
   <header>
     <h1>Wordalanche</h1>
@@ -66,27 +91,24 @@ header p{margin:0;font-size:13px;line-height:1.1;text-align:right}header b{displ
     <button id="freeze"><svg viewBox="0 0 28 28" stroke="#23749b" stroke-width="2.600" stroke-linecap="round" fill="none"><path d="M14 2v24M3.600 8l20.800 12M24.400 8L3.600 20M10.500 4.500L14 8l3.500-3.500M10.500 23.500L14 20l3.500 3.500"/></svg><span>Frys<small>40</small></span></button>
     <button id="swap"><svg viewBox="0 0 28 28" stroke="#2f8a5b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 10h18l-5-5M24 18H6l5 5"/></svg><span>Byt<small>25</small></span></button>
   </div>
-  <div id="cover">
-    <section class="card" id="start">
-      <div id="logo" role="img" aria-label="Wordalanche"><span class="r">W</span><span>O</span><span>R</span><span>D</span><i></i><span>A</span><span>L</span><span>A</span><span>N</span><span class="r">C</span><span class="y">H</span><span>E</span></div>
-      <p class="tag">Stava snabbt eller bli begravd.</p>
+  <div id="cover" hidden>
+    <section class="card" id="howto" hidden><h2>Så spelar du</h2>
       <ul>
         <li>Dra fingret över bokstäver som ligger intill varandra, även snett.</li>
         <li>Ord på minst tre bokstäver ger poäng. Långa ord och ovanliga bokstäver ger mest.</li>
-        <li>Varje ord ger mynt till bomber, frysning och bokstavsbyten.</li>
+        <li>Orden ger mynt till bomber, frysning och bokstavsbyten.</li>
         <li>Varje etapp går snabbare och blir svårare. Når en stapel toppen är spelet slut.</li>
       </ul>
-      <button class="go" id="play" disabled>Laddar ordlistan…</button>
-      <b id="startBest"></b>
-      <div><button class="plain" id="credits">Om spelet</button></div>
-    </section>
+      <button class="go back">Tillbaka</button></section>
+    <section class="card" id="records" hidden><h2>Rekord</h2><div class="big" id="recordScore"></div><dl id="recordInfo"></dl><button class="go back">Tillbaka</button></section>
+    <section class="card" id="confirm" hidden><h2>Börja en ny omgång?</h2><p id="confirmInfo"></p><button class="go" id="fresh">Börja ny</button><button class="plain back">Avbryt</button></section>
     <section class="card" id="about" hidden><h2>Om spelet</h2>
       <p>Ordlistan bygger på den svenska rättstavningsordlistan av Göran Andersson, © 2003–19, licens <a href="https://www.gnu.org/licenses/lgpl-3.0.html">GNU LGPL 3.0</a>. Böjningar är tillagda och ordlängden begränsad. Den finns i öppen form i filen words.txt.</p>
       <p>Vanliga ord är valda med hjälp av <a href="https://github.com/rspeer/wordfreq">wordfreq</a> av Robyn Speer, licens <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, som bland annat använder SUBTLEX (Marc Brysbaert m.fl.) och <a href="http://www.opensubtitles.org/">OpenSubtitles</a>.</p>
-      <button class="go" id="back">Tillbaka</button>
+      <button class="go back">Tillbaka</button>
     </section>
-    <section class="card" id="pause" hidden><h2>Paus</h2><p id="best"></p><button class="go" id="resume">Fortsätt</button><button class="plain" id="restart">Börja om</button> <button class="plain" id="sound">Ljud: på</button></section>
-    <section class="card" id="over" hidden><h2 id="overTitle"></h2><div id="overScore"></div><p id="overInfo"></p><button class="go" id="again">Spela igen</button></section>
+    <section class="card" id="pause" hidden><h2>Paus</h2><p id="best"></p><button class="go" id="resume">Fortsätt</button><button class="plain" id="restart">Börja om</button> <button class="plain sound">Ljud: på</button><button class="plain home wide">Spara och gå till menyn</button></section>
+    <section class="card" id="over" hidden><h2 id="overTitle"></h2><div class="big" id="overScore"></div><p id="overInfo"></p><button class="go" id="again">Spela igen</button><button class="plain home">Till menyn</button></section>
     <section class="card" id="letters" hidden><h2 id="lettersTitle">Byt mot</h2><div id="keys"></div><button class="plain" id="cancel">Avbryt</button></section>
   </div>
 </div>

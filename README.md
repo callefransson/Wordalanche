@@ -10,6 +10,7 @@ Currently in Swedish, with English planned.
 - Long words and rare letters score more. Finding words quickly in a row builds a combo.
 - Words earn coins for a bomb (30), a ten-second freeze (40) or a letter swap (25).
 - The first board is made of ready-to-find words. After that every stage is faster, helps less and brings rarer letters, and has its own colours. Words need at least three letters from stage 4 and four from stage 7.
+- The round is saved as you play, so you can close the game and continue later.
 - The game ends when a column reaches the top.
 
 ## Run it

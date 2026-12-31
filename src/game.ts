@@ -15,7 +15,8 @@ export type GameEvent =
 export interface Cell { col: number; row: number; ch: string }
 export interface Saved {
   cols: string[][]; score: number; coins: number; words: number; best: string; bestPts: number;
-  stage?: number; found?: number;
+  stage?: number; found?: number; frozen?: number;
+  falling?: { ch: string; col: number; y: number }[];
 }
 
 const COMBO_TIME = 7, FREEZE_TIME = 10, STAGE_BONUS = 15;
@@ -39,7 +40,8 @@ export class Game {
       saved.cols.forEach((c, x) => c.forEach((ch, y) => this.cols[x].push(this.make(ch, y))));
       this.score = saved.score; this.coins = saved.coins; this.words = saved.words;
       this.bestWord = saved.best; this.bestPoints = saved.bestPts;
-      this.stage = saved.stage ?? 1; this.found = saved.found ?? 0;
+      this.stage = saved.stage ?? 1; this.found = saved.found ?? 0; this.frozen = saved.frozen ?? 0;
+      this.falling = (saved.falling ?? []).map(f => ({ tile: this.make(f.ch, f.y), col: f.col }));
       return;
     }
     // The first board is six common words lying side by side, three rows of 3 + 4 letters.
@@ -50,7 +52,8 @@ export class Game {
   }
 
   save(): Saved {
-    return { cols: this.letters(), score: this.score, coins: this.coins, words: this.words, best: this.bestWord, bestPts: this.bestPoints, stage: this.stage, found: this.found };
+    return { cols: this.letters(), score: this.score, coins: this.coins, words: this.words, best: this.bestWord, bestPts: this.bestPoints, stage: this.stage, found: this.found, frozen: this.frozen,
+      falling: this.falling.map(f => ({ ch: f.tile.ch, col: f.col, y: f.tile.y })) };
   }
   get rules() { return stage(this.stage); }
   get word() { return this.path.map(t => t.ch).join(""); }
