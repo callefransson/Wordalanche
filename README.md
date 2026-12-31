@@ -13,16 +13,35 @@ Currently in Swedish, with English planned.
 - The round is saved as you play, so you can close the game and continue later.
 - The game ends when a column reaches the top.
 
+- Achievements unlock more tools (hint, shuffle, snow plow) and bonuses. None of them changes what a word is worth, so the leaderboard stays fair.
+
 ## Run it
 
-Needs Node.js, and Python 3 for the local server.
+Needs Node.js.
 
 ```sh
 npm install
-npm run build
-npm run serve   # http://localhost:8080
-npm test        # a bot plays full games to check the rules and the difficulty
+npm run dev     # builds, then runs the game and the leaderboard on http://localhost:8787
+npm test        # type checks, then a bot plays full games and the server check audits them
 ```
+
+## Put it online
+
+The game runs on Cloudflare Workers with a D1 database, both within the free plan to start with.
+
+In the Cloudflare dashboard, go to Workers & Pages, choose Create application, pick this GitHub repository and use:
+
+- Project name: `wordalanche`
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+
+The database is created on the first deploy, and its table on the first visit. After that, every push to `main` updates the game.
+
+## Leaderboard
+
+A finished round sends its words, combos and times. The server (`worker/`) plays the round again from that list and works out the score itself, so made-up words, impossible speed or a wrong score are refused. A determined cheater can still fake a believable round. It stores a nickname, the result and a random id per browser. Players can delete their results under "Om spelet". Daily lists are cleaned up after about a week.
+
+To remove a score by hand, run this in the D1 console: `DELETE FROM scores WHERE name = '...'`.
 
 ## Code
 
@@ -30,18 +49,20 @@ TypeScript and canvas, with no game engine or runtime dependencies.
 
 | File | What it does |
 | --- | --- |
-| `src/game.ts` | All rules: falling, gravity, scoring, combos, power-ups. No drawing. |
+| `src/game.ts` | All rules: falling, gravity, scoring, combos, tools. No drawing. |
 | `src/stages.ts` | Difficulty and colours of each stage |
-| `src/words.ts` | Letter values and frequencies, the dictionary, and the word finder |
+| `src/achievements.ts` | Achievements and what they unlock |
+| `src/words.ts` | Letter values and frequencies, scoring, the dictionary, and the word finder |
 | `src/draw.ts` | Draws the board, tiles and effects |
-| `src/main.ts` | Touch input, menus and saved record |
+| `src/main.ts` | Touch input, menus, saved rounds and records |
+| `src/online.ts` | Talks to the leaderboard |
 | `src/sound.ts` | Synthesised sound effects |
 | `index.html` | Page, styles and menus |
+| `worker/` | Leaderboard server and score check |
 | `public/` | Word lists |
-| `tools/build_words.py` | Rebuilds the word lists |
-| `tools/simulate.mjs` | The test bot |
+| `tools/` | Builds the word lists, and the test bot |
 
-To change the difficulty, edit `src/stages.ts`. Power-up prices are in `PRICE` in `src/game.ts`.
+To change the difficulty, edit `src/stages.ts`. Tool prices are in `PRICE` in `src/game.ts`.
 
 ## Word lists
 

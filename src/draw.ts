@@ -44,6 +44,8 @@ export class Painter {
   private bits: Bit[] = [];
   private notes: Note[] = [];
   private wrong = new Map<Tile, number>();
+  private hinted: Tile[] = [];
+  private hintLeft = 0;
   private shake = 0;
   private time = 0;
   private back = document.createElement("canvas");
@@ -108,6 +110,7 @@ export class Painter {
     const w = this.size * COLS, size = this.size * (big ? 0.72 : 0.5), half = text.length * size * 0.3;
     this.notes.push({ x: Math.min(w - half, Math.max(half, at.reduce((s, p) => s + p[0], 0) / at.length)), y: Math.max(size * 2, at.reduce((s, p) => s + p[1], 0) / at.length), text, life: 1.3, size });
   }
+  hint(tiles: Tile[]) { this.hinted = tiles; this.hintLeft = 4; }
   reject(tiles: Tile[]) { for (const t of tiles) this.wrong.set(t, 0.35); }
 
   frame(game: Game, dt: number, aiming: boolean) {
@@ -124,9 +127,11 @@ export class Painter {
       g.fillStyle = `rgba(214,69,47,${0.22 + (calm.matches ? 0 : Math.sin(this.time * 6) * 0.1)})`;
       g.fillRect(x * s, 0, s, h);
     });
+    this.hintLeft -= dt;
+    const glow = new Set(this.hintLeft > 0 ? this.hinted : []);
     for (const f of game.falling) this.tile(f.tile, f.col, 0, game.frozen > 0);
     const chosen = new Set(game.path), ok = game.valid;
-    game.cols.forEach((c, x) => c.forEach(t => this.tile(t, x, chosen.has(t) ? (ok ? 2 : 1) : 0, false, aiming)));
+    game.cols.forEach((c, x) => c.forEach(t => this.tile(t, x, chosen.has(t) ? (ok ? 2 : 1) : 0, false, aiming || glow.has(t))));
 
     if (game.path.length > 1) {
       g.strokeStyle = ok ? "rgba(20,120,84,.6)" : "rgba(23,50,74,.4)"; g.lineWidth = s * 0.13; g.lineCap = g.lineJoin = "round";
@@ -138,7 +143,7 @@ export class Painter {
 
     if (game.frozen > 0) {
       g.fillStyle = "rgba(190,228,245,.2)"; g.fillRect(0, 0, w, h);
-      g.fillStyle = "#e9f8ff"; g.fillRect(0, 0, w * game.frozen / 10, s * 0.12);
+      g.fillStyle = "#e9f8ff"; g.fillRect(0, 0, w * game.frozen / (10 + game.perks.freeze), s * 0.12);
     }
     this.bits = this.bits.filter(b => (b.life -= dt) > 0);
     for (const b of this.bits) {
@@ -183,7 +188,7 @@ export class Painter {
     g.fillStyle = side; this.round(x + m, y + m + sink, s - 2 * m, s - 2 * m - sink, r);
     g.fillStyle = face; this.round(x + m, y + m + sink, s - 2 * m, s - 2 * m - d, r);
     g.fillStyle = "rgba(255,255,255,.35)"; this.round(x + m + r * 0.7, y + m * 1.8 + sink, s - 2 * m - r * 1.4, s * 0.045, s * 0.02);
-    if (aim) { g.strokeStyle = "#fff6e6"; g.lineWidth = 2; g.beginPath(); g.roundRect(x + m, y + m, s - 2 * m, s - 2 * m, r); g.stroke(); }
+    if (aim) { g.strokeStyle = this.hintLeft > 0 ? "#2f8a5b" : "#fff6e6"; g.lineWidth = this.hintLeft > 0 ? s * 0.09 : 2; g.beginPath(); g.roundRect(x + m, y + m, s - 2 * m, s - 2 * m, r); g.stroke(); }
     g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "alphabetic";
     g.font = `700 ${s * 0.56}px "Baloo 2", system-ui, sans-serif`;
     g.fillText(t.ch.toUpperCase(), x + s * 0.47, y + s * 0.67 + sink);

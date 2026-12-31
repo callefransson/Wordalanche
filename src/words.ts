@@ -27,6 +27,17 @@ export function wordValue(word: string): number {
   return sum * (MULT[word.length] ?? 20);
 }
 
+/** Points for a word, with its combo. The server uses the same sum to check scores. */
+export function wordScore(word: string, combo: number): number {
+  return Math.round(wordValue(word) * 10 * (1 + (combo - 1) * 0.5));
+}
+/** FNV-1a, for the packed word list on the server. */
+export function hash(word: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < word.length; i++) h = Math.imul(h ^ word.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
 type Node = { end?: boolean; next: Record<string, Node> };
 
 export class Dictionary {

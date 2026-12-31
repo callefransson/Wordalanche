@@ -1,9 +1,12 @@
-import { Dictionary, LETTERS, VOWELS, randomLetter, wordValue } from "./words.js";
+import { Dictionary, LETTERS, VOWELS, randomLetter, wordScore, wordValue } from "./words.js";
 import { stage } from "./stages.js";
 
 export const COLS = 7, ROWS = 9;
-export const PRICE = { bomb: 30, freeze: 40, swap: 25 } as const;
+export const PRICE = { bomb: 30, freeze: 40, swap: 25, hint: 15, shuffle: 20, plow: 45 } as const;
 export type Power = keyof typeof PRICE;
+/** Tools and bonuses unlocked by achievements. None of them changes what a word is worth. */
+export interface Perks { tools: Power[]; coins: number; bonus: number; freeze: number; discount: number; blast: number }
+export const NO_PERKS: Perks = { tools: ["bomb", "freeze", "swap"], coins: 0, bonus: 0, freeze: 0, discount: 0, blast: 0 };
 /** y counts rows from the floor, so a settled tile's y equals its index in the column. */
 export interface Tile { id: number; ch: string; y: number; v: number }
 export interface Falling { tile: Tile; col: number }
@@ -11,11 +14,11 @@ export type GameEvent =
   | { type: "word"; word: string; points: number; coins: number; combo: number; cells: Cell[] }
   | { type: "wrong"; word: string; tiles: Tile[]; short: boolean }
   | { type: "blast"; cells: Cell[]; col: number; row: number }
-  | { type: "land" } | { type: "freeze" } | { type: "stage"; stage: number; bonus: number } | { type: "over" };
+  | { type: "plow"; cells: Cell[] } | { type: "shuffle" } | { type: "hint"; tiles: Tile[] } | { type: "land" } | { type: "freeze"; seconds: number } | { type: "stage"; stage: number; bonus: number } | { type: "over" };
 export interface Cell { col: number; row: number; ch: string }
 export interface Saved {
   cols: string[][]; score: number; coins: number; words: number; best: string; bestPts: number;
-  stage?: number; found?: number; frozen?: number;
+  stage?: number; found?: number; time?: number; tools?: number; log?: [string, number, number][]; frozen?: number;
   falling?: { ch: string; col: number; y: number }[];
 }
 
@@ -30,20 +33,25 @@ export class Game {
   bestWord = ""; bestPoints = 0; over = false;
   /** Current stage, and words found in it. */
   stage = 1; found = 0;
+  /** Seconds played, tools used, and every scoring word with its combo and time (for the leaderboard). */
+  time = 0; tools = 0; log: [string, number, number][] | null = [];
   private queue: { ch: string; col: number }[] = [];
   private wait = 1.5;
   private ids = 0;
 
   constructor(private dict: Dictionary, private emit: (e: GameEvent) => void = () => {},
-              private rnd: () => number = Math.random, saved?: Saved) {
+              private rnd: () => number = Math.random, saved?: Saved, public perks: Perks = NO_PERKS) {
     if (saved) {
       saved.cols.forEach((c, x) => c.forEach((ch, y) => this.cols[x].push(this.make(ch, y))));
       this.score = saved.score; this.coins = saved.coins; this.words = saved.words;
       this.bestWord = saved.best; this.bestPoints = saved.bestPts;
       this.stage = saved.stage ?? 1; this.found = saved.found ?? 0; this.frozen = saved.frozen ?? 0;
+      this.time = saved.time ?? 0; this.tools = saved.tools ?? 1;
+      this.log = saved.log ?? (saved.score ? null : []); // rounds from before the leaderboard have no log
       this.falling = (saved.falling ?? []).map(f => ({ tile: this.make(f.ch, f.y), col: f.col }));
       return;
     }
+    this.coins = perks.coins;
     // The first board is six common words lying side by side, three rows of 3 + 4 letters.
     for (let y = 0; y < 3; y++) {
       const a = 3 + (y % 2), row = this.gift(a, a) + this.gift(7 - a, 7 - a);
@@ -52,7 +60,7 @@ export class Game {
   }
 
   save(): Saved {
-    return { cols: this.letters(), score: this.score, coins: this.coins, words: this.words, best: this.bestWord, bestPts: this.bestPoints, stage: this.stage, found: this.found, frozen: this.frozen,
+    return { cols: this.letters(), score: this.score, coins: this.coins, words: this.words, best: this.bestWord, bestPts: this.bestPoints, stage: this.stage, found: this.found, frozen: this.frozen, time: this.time, tools: this.tools, log: this.log ?? undefined,
       falling: this.falling.map(f => ({ ch: f.tile.ch, col: f.col, y: f.tile.y })) };
   }
   get rules() { return stage(this.stage); }
@@ -62,6 +70,7 @@ export class Game {
 
   tick(dt: number) {
     if (this.over) return;
+    this.time += dt;
     for (const c of this.cols) c.forEach((t, i) => {
       if (t.y > i) { t.v += 45 * dt; t.y = Math.max(i, t.y - t.v * dt); }
       if (t.y <= i) { t.y = i; t.v = 0; }
@@ -114,32 +123,61 @@ export class Game {
     const base = wordValue(word);
     this.combo = this.comboLeft > 0 ? Math.min(5, this.combo + 1) : 1;
     this.comboLeft = COMBO_TIME;
-    const points = Math.round(base * 10 * (1 + (this.combo - 1) * 0.5));
+    const points = wordScore(word, this.combo);
+    this.log?.push([word, this.combo, Math.round(this.time * 10)]);
     const coins = Math.max(2, Math.round(base / 2));
     this.score += points; this.coins += coins; this.words++;
     if (points > this.bestPoints) { this.bestPoints = points; this.bestWord = word; }
     this.emit({ type: "word", word, points, coins, combo: this.combo, cells: this.remove(tiles) });
     if (++this.found < this.rules.goal) return;
     this.stage++; this.found = 0; this.queue = [];
-    this.coins += STAGE_BONUS; this.wait = 3; // a short breather
-    this.emit({ type: "stage", stage: this.stage, bonus: STAGE_BONUS });
+    const bonus = STAGE_BONUS + this.perks.bonus;
+    this.coins += bonus; this.wait = 3; // a short breather
+    this.emit({ type: "stage", stage: this.stage, bonus });
   }
 
-  can(p: Power) { return !this.over && this.coins >= PRICE[p] && !(p === "freeze" && this.frozen > 0); }
+  price(p: Power) { return PRICE[p] - this.perks.discount; }
+  private pay(p: Power) { this.coins -= this.price(p); this.tools++; }
+  can(p: Power) { return !this.over && this.perks.tools.includes(p) && this.coins >= this.price(p) && !(p === "freeze" && this.frozen > 0); }
   freeze() {
     if (!this.can("freeze")) return;
-    this.coins -= PRICE.freeze; this.frozen = FREEZE_TIME; this.emit({ type: "freeze" });
+    this.pay("freeze"); this.frozen = FREEZE_TIME + this.perks.freeze; this.emit({ type: "freeze", seconds: this.frozen });
+  }
+  /** Points out a word, a longer one if it can. */
+  hint() {
+    if (!this.can("hint")) return;
+    const board = this.letters(), word = [5, 4, this.helpful].map(n => this.dict.find(board, Math.max(n, this.helpful))).find(Boolean);
+    if (!word) return;
+    this.pay("hint"); this.emit({ type: "hint", tiles: word.map(([x, y]) => this.cols[x][y]) });
+  }
+  /** Deals the same letters again in new places, with at least one word to find. */
+  shuffle() {
+    if (!this.can("shuffle")) return;
+    this.pay("shuffle"); this.path = []; this.queue = [];
+    const tiles = this.cols.flat();
+    for (let tries = 0; tries < 20; tries++) {
+      for (let i = tiles.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [tiles[i].ch, tiles[j].ch] = [tiles[j].ch, tiles[i].ch]; }
+      if (this.dict.find(this.letters(), this.helpful)) break;
+    }
+    this.emit({ type: "shuffle" });
+  }
+  /** Clears the two lowest rows. */
+  plow() {
+    const hit = this.cols.flatMap(c => c.slice(0, 2));
+    if (!this.can("plow") || !hit.length) return;
+    this.pay("plow"); this.emit({ type: "plow", cells: this.remove(hit) });
   }
   bomb(t: Tile) {
     const p = this.where(t);
     if (!p || !this.can("bomb")) return;
-    this.coins -= PRICE.bomb;
-    const hit = this.cols.flatMap((c, x) => c.filter((_, y) => Math.abs(x - p[0]) <= 1 && Math.abs(y - p[1]) <= 1));
+    this.pay("bomb");
+    const size = 1 + this.perks.blast;
+    const hit = this.cols.flatMap((c, x) => c.filter((_, y) => Math.abs(x - p[0]) <= size && Math.abs(y - p[1]) <= size));
     this.emit({ type: "blast", cells: this.remove(hit), col: p[0], row: p[1] });
   }
   swap(t: Tile, ch: string) {
     if (!this.where(t) || t.ch === ch || !this.can("swap")) return;
-    this.coins -= PRICE.swap; t.ch = ch; this.path = [];
+    this.pay("swap"); t.ch = ch; this.path = [];
   }
 
   private remove(tiles: Tile[]): Cell[] {

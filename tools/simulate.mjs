@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { Game, ROWS } from "../dist/js/game.js";
 import { Dictionary } from "../dist/js/words.js";
+import { verify } from "../worker/generated/verify.mjs";
 const list = f => readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8").split("\n");
 const dict = new Dictionary(list("words.txt"), list("common.txt"));
 // The opening board must hold a whole word along each row.
@@ -9,6 +10,12 @@ for (let n = 0; n < 200; n++) {
   const c = new Game(dict).letters();
   for (let y = 0; y < 3; y++) { const row = c.map(k => k[y]).join(""), a = 3 + (y % 2); if (!dict.has(row.slice(0, a)) || !dict.has(row.slice(a))) throw new Error("bad opening: " + row); }
 }
+// Every honest round must be accepted by the server's check, with exactly the same score.
+const audit = g => {
+  if (!g.log.length) return;
+  const v = verify(JSON.parse(JSON.stringify(g.log)), w => dict.has(w));
+  if (!v || v.score !== g.score || v.stage !== g.stage) throw new Error(`server disagrees: ${JSON.stringify(v)} against ${g.score}, stage ${g.stage}`);
+};
 for (const every of [4, 6, 9, 12, 20]) {
   const r = [];
   for (let n = 0; n < 12; n++) {
@@ -25,6 +32,7 @@ for (const every of [4, 6, 9, 12, 20]) {
       }
       if (g.cols.some(c => c.length > ROWS)) throw new Error("column overflow");
     }
+    audit(g);
     r.push([t, g.words, g.score, g.stage, stuck / looks, worst]);
   }
   const avg = i => (r.reduce((s, x) => s + x[i], 0) / r.length);

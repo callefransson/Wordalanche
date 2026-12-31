@@ -1,6 +1,8 @@
 import { COLS, Game, GameEvent, PRICE, Power, ROWS, Saved, Tile } from "./game.js";
 import { Painter, scenery } from "./draw.js";
 import { stage } from "./stages.js";
+import { ACHIEVEMENTS, Progress, START, award, perks } from "./achievements.js";
+import * as online from "./online.js";
 import { sound, tone, wake } from "./sound.js";
 import { Dictionary, LETTERS, wordValue } from "./words.js";
 
@@ -26,10 +28,17 @@ interface Stats { games: number; stage: number; word: string; points: number }
 const stats: Stats = { games: 0, stage: 0, word: "", points: 0 };
 try { Object.assign(stats, JSON.parse(read("ordras.stats") ?? "{}")); } catch { /* start fresh */ }
 
+const progress: Progress = structuredClone(START);
+try { Object.assign(progress, JSON.parse(read("ordras.progress") ?? "{}")); } catch { /* start fresh */ }
+// Records from before the achievements still count.
+progress.stage = Math.max(progress.stage, stats.stage);
+progress.score = Math.max(progress.score, Number(read("ordras.best")) || 0);
+progress.longest = Math.max(progress.longest, stats.word.length);
+
 let record = Number(read("ordras.best")) || 0, message = "", messageLeft = 0;
 
 function show(id: string | null) {
-  for (const p of ["howto", "about", "records", "confirm", "pause", "over", "letters"]) $(p).hidden = p !== id;
+  for (const p of ["howto", "about", "records", "ranking", "medals", "confirm", "pause", "over", "letters"]) $(p).hidden = p !== id;
   $("cover").hidden = id === null;
   $("menu").hidden = game !== null;
   paused = id !== null || !game;
@@ -37,8 +46,35 @@ function show(id: string | null) {
 function say(text: string, time = 1.6) { message = text; messageLeft = time; }
 function arm(p: typeof armed) { armed = p; if (game) game.path = []; }
 
+/** Saves what was achieved and celebrates anything newly unlocked. */
+function achieve() {
+  const fresh = award(progress);
+  store("ordras.progress", JSON.stringify(progress));
+  if (!fresh.length) return;
+  if (game) game.perks = perks(progress);
+  for (const a of fresh) toasts.push([`Utmärkelse: ${a.name}`, a.reward]);
+  if (toasts.length === fresh.length) toast();
+}
+const toasts: [string, string][] = [];
+function toast() {
+  const t = toasts[0], box = $("toast");
+  box.classList.toggle("on", !!t);
+  if (!t) return;
+  box.querySelector("b")!.textContent = t[0]; box.querySelector("span")!.textContent = t[1];
+  [659, 880, 1319].forEach((f, i) => tone(f, 0.25, "triangle", 0.1, i * 0.09));
+  setTimeout(() => { box.classList.remove("on"); setTimeout(() => { toasts.shift(); toast(); }, 350); }, 2800);
+}
+
 function onEvent(e: GameEvent) {
   if (e.type === "word") {
+    if (e.points) {
+      progress.words++;
+      progress.longest = Math.max(progress.longest, e.word.length);
+      progress.combo = Math.max(progress.combo, e.combo);
+      progress.score = Math.max(progress.score, game!.score);
+      if (/[cxz]/.test(e.word)) progress.rare++;
+      achieve();
+    }
     painter.burst(e.cells);
     if (e.points) painter.note(e.cells, "+" + sv(e.points), e.points >= 300);
     say(!e.points ? `${e.word.toUpperCase()} rensar, men ger inga poäng` : `${e.word.toUpperCase()} +${sv(e.points)}${e.combo > 1 ? `, kombo ${e.combo}` : ""}`);
@@ -50,8 +86,14 @@ function onEvent(e: GameEvent) {
     tone(170, 0.16, "square", 0.05, 0, 0.7);
   } else if (e.type === "blast") { painter.burst(e.cells, 2); tone(130, 0.45, "sawtooth", 0.16, 0, 0.25); navigator.vibrate?.(60); }
   else if (e.type === "land") tone(120, 0.06, "sine", 0.09, 0, 0.6);
-  else if (e.type === "freeze") { tone(1400, 0.4, "sine", 0.07, 0, 1.5); say("Fryst i 10 sekunder"); }
+  else if (e.type === "freeze") { tone(1400, 0.4, "sine", 0.07, 0, 1.5); say(`Fryst i ${e.seconds} sekunder`); }
+  else if (e.type === "hint") { painter.hint(e.tiles); say("Här finns ett ord"); tone(990, 0.2, "sine", 0.08, 0, 1.3); }
+  else if (e.type === "shuffle") { say("Bokstäverna är omkastade"); [500, 640, 560, 720].forEach((f, i) => tone(f, 0.08, "triangle", 0.09, i * 0.06)); }
+  else if (e.type === "plow") { painter.burst(e.cells, 1.6); tone(200, 0.5, "sawtooth", 0.12, 0, 0.4); }
   else if (e.type === "stage") {
+    progress.stage = Math.max(progress.stage, e.stage);
+    if (!game!.tools) progress.clean = Math.max(progress.clean, e.stage);
+    achieve();
     enter(e.stage, `+${e.bonus} mynt`);
     [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, "triangle", 0.12, 0.3 + i * 0.1));
   }
@@ -104,10 +146,73 @@ function finish() {
   $("overTitle").textContent = isRecord ? "Nytt rekord!" : "Raset nådde toppen";
   $("overScore").textContent = sv(g.score);
   $("overInfo").textContent = g.words ? `Du nådde etapp ${g.stage} och hittade ${g.words} ord. Bästa ordet var ${g.bestWord.toUpperCase()} med ${sv(g.bestPoints)} poäng.` : "Inga ord den här gången.";
+  lastLog = g.log; offer();
   tone(300, 0.7, "triangle", 0.14, 0, 0.3);
   arm(null); show("over");
 }
-function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved); enter(game.stage); arm(null); message = ""; show(null); saveRound(); }
+function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved, perks(progress)); enter(game.stage); arm(null); message = ""; show(null); saveRound(); }
+
+/* Leaderboard */
+let lastLog: Game["log"] = null;
+function offer() {
+  const can = !!lastLog?.length && online.available;
+  $("sendForm").hidden = !can;
+  $<HTMLInputElement>("nick").value = read("ordras.name") ?? "";
+  $<HTMLButtonElement>("send").disabled = false;
+  $("sent").textContent = can || !game?.words ? "" : !online.available ? ERRORS.missing : "Omgången började innan topplistan fanns, så den kan inte skickas.";
+}
+const ERRORS: Record<string, string> = {
+  name: "Välj ett annat smeknamn: 2–14 bokstäver eller siffror.", slow: "Vänta en minut och försök igen.",
+  round: "Servern kunde inte godkänna omgången.", missing: "Topplistan finns bara i webbversionen.",
+};
+const problem = (e: unknown) => ERRORS[(e as Error).message] ?? "Topplistan svarar inte just nu. Försök igen.";
+$("sendForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $<HTMLInputElement>("nick").value.trim(), button = $<HTMLButtonElement>("send"), log = lastLog;
+  if (!log || button.disabled) return;
+  button.disabled = true; $("sent").textContent = "Skickar…";
+  try {
+    const r = await online.send(name, log);
+    store("ordras.name", name);
+    const place = (n: number) => n > 1000 ? "över 1 000" : sv(n);
+    if (log === lastLog) { lastLog = null; $("sendForm").hidden = true; $("sent").textContent = `Plats ${place(r.today)} idag och ${place(r.all)} genom tiderna.`; }
+  } catch (err) { button.disabled = false; $("sent").textContent = problem(err); }
+});
+let list: "today" | "all" = "today";
+async function board(which: typeof list) {
+  list = which; show("ranking");
+  $("tabToday").setAttribute("aria-pressed", String(which === "today")); $("tabAll").setAttribute("aria-pressed", String(which === "all"));
+  $("rows").replaceChildren(); $("boardInfo").textContent = "Hämtar…";
+  try {
+    const { rows, you } = await online.top(which);
+    if (list !== which) return;
+    $("boardInfo").textContent = rows.length ? "" : which === "today" ? "Ingen har spelat idag. Bli först!" : "Listan är tom. Bli först!";
+    $("rows").replaceChildren(...[...rows.map((r, i) => ({ ...r, rank: i + 1 })), ...(you ? [{ ...you, you: true }] : [])].map(r => {
+      const li = document.createElement("li"); if (r.you) li.className = "you";
+      for (const t of [r.rank! > 1000 ? "1 000+" : String(r.rank), r.name, `Etapp ${r.stage}`, sv(r.score)]) { const s = document.createElement("span"); s.textContent = t; li.append(s); }
+      return li;
+    }));
+  } catch (e) { if (list === which) $("boardInfo").textContent = problem(e); }
+}
+$("tabToday").addEventListener("click", () => board("today"));
+$("tabAll").addEventListener("click", () => board("all"));
+$("showBoard").addEventListener("click", () => board("today"));
+$("forget").addEventListener("click", async () => {
+  try { $("forgot").textContent = (await online.forget()).removed ? "Dina resultat är borttagna." : "Du har inga resultat på topplistan."; }
+  catch (e) { $("forgot").textContent = problem(e); }
+});
+$("showMedals").addEventListener("click", () => {
+  $("medalCount").textContent = `${progress.done.length} av ${ACHIEVEMENTS.length} klara`;
+  $("medalList").replaceChildren(...ACHIEVEMENTS.map(a => {
+    const li = document.createElement("li"), done = progress.done.includes(a.id), now = Math.min(progress[a.count], a.goal);
+    li.className = done ? "done" : "";
+    const add = (tag: string, text: string) => { const n = document.createElement(tag); n.textContent = text; li.append(n); return n; };
+    add("b", a.name); add("i", done ? "Klar" : `${sv(now)}/${sv(a.goal)}`); add("span", a.task); add("em", a.reward);
+    const bar = add("u", ""); bar.style.setProperty("--w", `${now / a.goal * 100}%`);
+    return li;
+  }));
+  show("medals");
+});
 
 /* Input: drag across letters, or tap them one by one and tap the last one again to send. */
 let dragging = false, moved = false, tapSend = false;
@@ -143,8 +248,9 @@ for (const t of ["touchstart", "touchmove"]) canvas.addEventListener(t, e => e.p
 
 for (const p of Object.keys(PRICE) as Power[]) $(p).addEventListener("click", () => {
   if (!game || paused) return;
-  if (!game.can(p)) { say(p === "freeze" && game.frozen > 0 ? "Redan fryst" : `Kostar ${PRICE[p]} mynt, du har ${game.coins}`); return; }
-  if (p === "freeze") { game.freeze(); return; }
+  if (!game.perks.tools.includes(p)) { const a = ACHIEVEMENTS.find(a => a.tool === p)!; say(`Lås upp: ${a.task.toLowerCase()} (${sv(progress[a.count])}/${a.goal})`, 2.4); return; }
+  if (!game.can(p)) { say(p === "freeze" && game.frozen > 0 ? "Redan fryst" : `Kostar ${game.price(p)} mynt, du har ${game.coins}`); return; }
+  if (p !== "bomb" && p !== "swap") { game[p](); return; }
   arm(armed === p ? null : p);
 });
 $("keys").append(...[...LETTERS].map(l => {
@@ -198,7 +304,8 @@ function hud(dt: number) {
     : messageLeft > 0 ? message : g.combo > 0 && g.comboLeft > 0 ? "Hitta nästa ord snabbt för kombo" : "Dra över bokstäver som bildar ord");
   $("combo").style.width = `${Math.max(0, g.comboLeft / 7 * 100)}%`;
   for (const p of Object.keys(PRICE) as Power[]) {
-    const b = $(p); b.classList.toggle("off", !g.can(p)); b.classList.toggle("armed", armed === p);
+    const b = $(p); b.classList.toggle("off", !g.can(p)); b.classList.toggle("armed", armed === p); b.classList.toggle("locked", !g.perks.tools.includes(p));
+    const cost = String(g.price(p)), tag = b.querySelector("small")!; if (tag.textContent !== cost) tag.textContent = cost;
   }
 }
 const box = $("window");
@@ -219,7 +326,7 @@ hot?.snapshot?.(() => ({ game: game && !game.over ? game.save() : null }));
 
 async function boot(kept: { game?: Saved | null } | undefined) {
   const button = $<HTMLButtonElement>("play"), go = $<HTMLButtonElement>("continue");
-  menu();
+  menu(); achieve();
   try {
     const get = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return (await r.text()).split("\n"); };
     const [all, common] = await Promise.all([get("words.txt"), get("common.txt")]);
