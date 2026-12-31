@@ -3,7 +3,7 @@ import { Painter, scenery } from "./draw.js";
 import { stage } from "./stages.js";
 import { ACHIEVEMENTS, Progress, START, award, perks } from "./achievements.js";
 import * as online from "./online.js";
-import { sound, tone, wake } from "./sound.js";
+import { sfx, sound, wake } from "./sound.js";
 import { Dictionary, LETTERS, wordValue } from "./words.js";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -61,7 +61,7 @@ function toast() {
   box.classList.toggle("on", !!t);
   if (!t) return;
   box.querySelector("b")!.textContent = t[0]; box.querySelector("span")!.textContent = t[1];
-  [659, 880, 1319].forEach((f, i) => tone(f, 0.25, "triangle", 0.1, i * 0.09));
+  sfx.award();
   setTimeout(() => { box.classList.remove("on"); setTimeout(() => { toasts.shift(); toast(); }, 350); }, 2800);
 }
 
@@ -78,24 +78,24 @@ function onEvent(e: GameEvent) {
     painter.burst(e.cells);
     if (e.points) painter.note(e.cells, "+" + sv(e.points), e.points >= 300);
     say(!e.points ? `${e.word.toUpperCase()} rensar, men ger inga poäng` : `${e.word.toUpperCase()} +${sv(e.points)}${e.combo > 1 ? `, kombo ${e.combo}` : ""}`);
-    for (let i = 0; i < Math.min(6, e.word.length); i++) tone(392 * 2 ** ([0, 4, 7, 12, 16, 19][i] / 12) * (1 + (e.combo - 1) * 0.06), 0.16, "triangle", 0.12, i * 0.055);
+    if (e.points) sfx.word(e.word.length, e.combo); else sfx.clear();
     navigator.vibrate?.(20);
   } else if (e.type === "wrong") {
     painter.reject(e.tiles);
     say(e.short ? `Minst ${["", "", "två", "tre", "fyra"][game!.rules.min]} bokstäver` : `${e.word.toUpperCase()} finns inte i ordlistan`);
-    tone(170, 0.16, "square", 0.05, 0, 0.7);
-  } else if (e.type === "blast") { painter.burst(e.cells, 2); tone(130, 0.45, "sawtooth", 0.16, 0, 0.25); navigator.vibrate?.(60); }
-  else if (e.type === "land") tone(120, 0.06, "sine", 0.09, 0, 0.6);
-  else if (e.type === "freeze") { tone(1400, 0.4, "sine", 0.07, 0, 1.5); say(`Fryst i ${e.seconds} sekunder`); }
-  else if (e.type === "hint") { painter.hint(e.tiles); say("Här finns ett ord"); tone(990, 0.2, "sine", 0.08, 0, 1.3); }
-  else if (e.type === "shuffle") { say("Bokstäverna är omkastade"); [500, 640, 560, 720].forEach((f, i) => tone(f, 0.08, "triangle", 0.09, i * 0.06)); }
-  else if (e.type === "plow") { painter.burst(e.cells, 1.6); tone(200, 0.5, "sawtooth", 0.12, 0, 0.4); }
+    sfx.wrong();
+  } else if (e.type === "blast") { painter.burst(e.cells, 2); sfx.bomb(); navigator.vibrate?.(60); }
+  else if (e.type === "land") sfx.land();
+  else if (e.type === "freeze") { sfx.freeze(); say(`Fryst i ${e.seconds} sekunder`); }
+  else if (e.type === "hint") { painter.hint(e.tiles); say("Här finns ett ord"); sfx.hint(); }
+  else if (e.type === "shuffle") { say("Bokstäverna är omkastade"); sfx.shuffle(); }
+  else if (e.type === "plow") { painter.burst(e.cells, 1.6); sfx.plow(); }
   else if (e.type === "stage") {
     progress.stage = Math.max(progress.stage, e.stage);
     if (!game!.tools) progress.clean = Math.max(progress.clean, e.stage);
     achieve();
     enter(e.stage, `+${e.bonus} mynt`);
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, "triangle", 0.12, 0.3 + i * 0.1));
+    sfx.stage();
   }
   else if (e.type === "over") finish();
 }
@@ -147,7 +147,7 @@ function finish() {
   $("overScore").textContent = sv(g.score);
   $("overInfo").textContent = g.words ? `Du nådde etapp ${g.stage} och hittade ${g.words} ord. Bästa ordet var ${g.bestWord.toUpperCase()} med ${sv(g.bestPoints)} poäng.` : "Inga ord den här gången.";
   lastLog = g.log; offer();
-  tone(300, 0.7, "triangle", 0.14, 0, 0.3);
+  sfx.over();
   arm(null); show("over");
 }
 function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved, perks(progress)); enter(game.stage); arm(null); message = ""; show(null); saveRound(); }
@@ -237,7 +237,7 @@ canvas.addEventListener("pointerdown", e => {
   tapSend = last === t;
   if (tapSend) return;
   if (last && (game.path.includes(t) || !game.near(last, t))) game.path = [];
-  game.touch(t); tone(440 + game.path.length * 40, 0.05, "sine", 0.06);
+  game.touch(t); sfx.pick(game.path.length);
 });
 canvas.addEventListener("pointermove", e => {
   if (!dragging || !game || paused) return;
@@ -246,7 +246,7 @@ canvas.addEventListener("pointermove", e => {
     const t = painter.pick(game, ...at(m), true);
     if (t && t !== game.path[game.path.length - 1]) game.touch(t);
   }
-  if (game.path.length !== n) { moved = true; tone(440 + game.path.length * 40, 0.05, "sine", 0.06); }
+  if (game.path.length !== n) { moved = true; sfx.pick(game.path.length); }
 });
 function release() { if (!dragging) return; dragging = false; if (game && !paused && (moved || tapSend)) game.submit(); }
 canvas.addEventListener("pointerup", release);
@@ -319,10 +319,17 @@ const box = $("window");
 const fit = new ResizeObserver(() => painter.resize(box.clientWidth, box.clientHeight));
 fit.observe(box);
 
-let before = performance.now(), sinceSave = 0;
+let before = performance.now(), sinceSave = 0, sinceBeat = 0;
+/** A heartbeat while any pile is within two letters of the top, faster at the very edge. */
+function heartbeat(g: Game, dt: number) {
+  const room = ROWS - Math.max(...g.cols.map(c => c.length));
+  if (g.over || room > 2) { sinceBeat = 1; return; }
+  if ((sinceBeat += dt) < (room > 1 ? 1.1 : 0.7)) return;
+  sinceBeat = 0; sfx.heart(room > 1 ? 0 : 1);
+}
 function loop(now: number) {
   const dt = Math.min(0.05, (now - before) / 1000); before = now;
-  if (game) { if (!paused) { game.tick(dt); if ((sinceSave += dt) > 1) { sinceSave = 0; saveRound(); } } painter.frame(game, dt, armed !== null); hud(dt); }
+  if (game) { if (!paused) { game.tick(dt); heartbeat(game, dt); if ((sinceSave += dt) > 1) { sinceSave = 0; saveRound(); } } painter.frame(game, dt, armed !== null); hud(dt); }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
