@@ -3,21 +3,23 @@
 <head>
 <meta charset="utf-8">
 <title>Wordalanche</title>
-<meta name="claude:search" content="Wordalanche is a Swedish word puzzle game for the phone. Letter tiles fall and pile up like Tetris; you drag across neighbouring letters to spell words, which clears them and scores more for long words and rare letters. Coins buy a bomb, a freeze and a letter swap. It looks like wooden letter blocks in a white window on a red Swedish cottage at winter dusk. Similar to Boggle or a falling-letters game.">
+<meta name="claude:search" content="Wordalanche is a Swedish word puzzle game for the phone. Letter tiles fall and pile up like Tetris; you drag across neighbouring letters to spell words, which clears them and scores more for long words and rare letters. The game starts easy and gets harder through stages, each with its own colours. Coins buy a bomb, a freeze and a letter swap. It looks like wooden letter blocks in a white window on a wooden cottage wall in winter. Similar to Boggle or a falling-letters game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <style>
+@property --wall{syntax:"<color>";inherits:true;initial-value:#8c2b1f}@property --gap{syntax:"<color>";inherits:true;initial-value:#6d1f16}
+:root{transition:--wall 1.2s,--gap 1.2s}
 :root{--red:#8c2b1f;--deep:#6d1f16;--white:#fff6e6;--ink:#2a1a12;--sun:#f3b93a;--dusk:#17324a}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;overscroll-behavior:none}
 body{margin:0;color-scheme:light;color:var(--white);font:500 16px/1.4 "Baloo 2",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
-background:repeating-linear-gradient(90deg,var(--red) 0 38px,var(--deep) 38px 41px)}
+background:repeating-linear-gradient(90deg,var(--wall) 0 38px,var(--gap) 38px 41px)}
 button{font:inherit;font-weight:700;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #app{height:100%;max-width:560px;margin:auto;display:flex;flex-direction:column;gap:8px;padding:8px 12px 12px;position:relative}
 header{display:flex;align-items:center;gap:clamp(8px,2.6vw,14px)}
-header h1{font-size:clamp(18px,5.4vw,26px);font-weight:800;line-height:1;margin:0 auto 0 0}
+header h1{font-size:clamp(16px,4.6vw,24px);font-weight:800;line-height:1;margin:0 auto 0 0}
 header p{margin:0;font-size:13px;line-height:1.1;text-align:right}header b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 #stop{width:44px;height:44px;border-radius:12px;background:var(--white);display:grid;place-items:center}
 #stop i{width:16px;height:18px;border:solid var(--red);border-width:0 5px}
@@ -53,7 +55,7 @@ header p{margin:0;font-size:13px;line-height:1.1;text-align:right}header b{displ
 <div id="app">
   <header>
     <h1>Wordalanche</h1>
-    <p>Nivå<b id="level">1</b></p><p>Rekord<b id="best">0</b></p><p>Poäng<b id="score">0</b></p>
+    <p>Etapp<b id="stage">1</b></p><p>Ord<b id="found">0/8</b></p><p>Poäng<b id="score">0</b></p>
     <button id="stop" aria-label="Pausa"><i></i></button>
   </header>
   <div id="strip"><div id="line" aria-live="polite">Dra över bokstäver som bildar ord</div><div id="combo"></div></div>
@@ -72,13 +74,13 @@ header p{margin:0;font-size:13px;line-height:1.1;text-align:right}header b{displ
         <li>Dra fingret över bokstäver som ligger intill varandra, även snett.</li>
         <li>Långa ord och ovanliga bokstäver ger mest poäng.</li>
         <li>Varje ord ger mynt till bomber, frysning och bokstavsbyten.</li>
-        <li>Når en stapel toppen är spelet slut.</li>
+        <li>Varje etapp går snabbare och blir svårare. Når en stapel toppen är spelet slut.</li>
       </ul>
       <button class="go" id="play" disabled>Laddar ordlistan…</button>
       <b id="startBest"></b>
       <p class="credit">Ordlista: Göran Andersson (LGPL). Ordfrekvens: wordfreq (CC BY-SA 4.0).</p>
     </section>
-    <section class="card" id="pause" hidden><h2>Paus</h2><button class="go" id="resume">Fortsätt</button><button class="plain" id="restart">Börja om</button> <button class="plain" id="sound">Ljud: på</button></section>
+    <section class="card" id="pause" hidden><h2>Paus</h2><p id="best"></p><button class="go" id="resume">Fortsätt</button><button class="plain" id="restart">Börja om</button> <button class="plain" id="sound">Ljud: på</button></section>
     <section class="card" id="over" hidden><h2 id="overTitle"></h2><div id="overScore"></div><p id="overInfo"></p><button class="go" id="again">Spela igen</button></section>
     <section class="card" id="letters" hidden><h2 id="lettersTitle">Byt mot</h2><div id="keys"></div><button class="plain" id="cancel">Avbryt</button></section>
   </div>

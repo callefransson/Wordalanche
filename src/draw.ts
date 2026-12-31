@@ -1,4 +1,5 @@
 import { COLS, Cell, Game, ROWS, Tile } from "./game.js";
+import { Scene, stage } from "./stages.js";
 import { VALUE } from "./words.js";
 
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; size: number; color: string; spin: number }
@@ -20,6 +21,10 @@ export class Painter {
   private shake = 0;
   private time = 0;
   private back = document.createElement("canvas");
+  private old = document.createElement("canvas");
+  private fade = 0;
+  private scene: Scene = stage(1).scene;
+  private title: { big: string; lines: string[]; life: number } | null = null;
   size = 40;
 
   constructor(private el: HTMLCanvasElement) { this.g = el.getContext("2d")!; }
@@ -28,15 +33,25 @@ export class Painter {
     const dpr = Math.min(3, devicePixelRatio || 1);
     this.size = Math.max(20, Math.floor(Math.min(boxW / COLS, boxH / ROWS)));
     const w = this.size * COLS, h = this.size * ROWS;
-    for (const c of [this.el, this.back]) { c.width = w * dpr; c.height = h * dpr; c.getContext("2d")!.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    for (const c of [this.el, this.back, this.old]) { c.width = w * dpr; c.height = h * dpr; c.getContext("2d")!.setTransform(dpr, 0, 0, dpr, 0, 0); }
     this.el.style.width = w + "px"; this.el.style.height = h + "px";
+    this.fade = 0;
     this.scenery(this.back.getContext("2d")!, w, h);
   }
 
-  /** The winter dusk seen through the window. */
+  /** Changes the view outside the window, fading from the last one. */
+  setScene(s: Scene) {
+    if (s === this.scene) return;
+    this.scene = s; this.fade = 1;
+    [this.old, this.back] = [this.back, this.old];
+    this.scenery(this.back.getContext("2d")!, this.size * COLS, this.size * ROWS);
+  }
+  announce(big: string, lines: string[]) { this.title = { big, lines, life: 2.6 }; }
+
+  /** The winter view through the window, in the colours of the stage. */
   private scenery(g: CanvasRenderingContext2D, w: number, h: number) {
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#17324a"); sky.addColorStop(1, "#4f7f92");
+    const c = this.scene, sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, c.sky[0]); sky.addColorStop(1, c.sky[1]);
     g.fillStyle = sky; g.fillRect(0, 0, w, h);
     g.fillStyle = "#dfeaf0";
     for (let i = 0; i < 34; i++) {
@@ -44,19 +59,19 @@ export class Painter {
       g.beginPath(); g.arc((i * 97.3) % w, (i * 61.7) % (h * 0.6), 0.8 + (i % 3) * 0.5, 0, 7); g.fill();
     }
     g.globalAlpha = 1;
-    g.fillStyle = "#f7e7c0"; g.beginPath(); g.arc(w * 0.78, h * 0.16, w * 0.085, 0, 7); g.fill();
+    g.fillStyle = c.orb; g.beginPath(); g.arc(w * 0.78, h * 0.16, w * 0.085, 0, 7); g.fill();
     const hill = (y: number, amp: number, f: number, color: string) => {
       g.fillStyle = color; g.beginPath(); g.moveTo(0, h);
       for (let x = 0; x <= w; x += 6) g.lineTo(x, h * y + Math.sin(x / w * f + f) * h * amp);
       g.lineTo(w, h); g.fill();
     };
-    hill(0.6, 0.05, 5, "#3f6c80"); hill(0.72, 0.035, 7, "#2f586b");
-    g.fillStyle = "#1f4152";
+    hill(0.6, 0.05, 5, c.far); hill(0.72, 0.035, 7, c.near);
+    g.fillStyle = c.trees;
     for (let i = 0; i < 16; i++) {
       const x = i / 15 * w, s = h * (0.09 + (i * 7 % 5) * 0.018), y = h * 0.86;
       for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x, y - s + k * s * 0.25); g.lineTo(x - s * (0.14 + k * 0.08), y - s * 0.55 + k * s * 0.28); g.lineTo(x + s * (0.14 + k * 0.08), y - s * 0.55 + k * s * 0.28); g.fill(); }
     }
-    hill(0.86, 0.012, 9, "#c9dde4");
+    hill(0.86, 0.012, 9, c.ground);
     g.strokeStyle = "rgba(255,255,255,.05)"; g.lineWidth = 1;
     for (let x = 1; x < COLS; x++) { g.beginPath(); g.moveTo(x * this.size, 0); g.lineTo(x * this.size, h); g.stroke(); }
   }
@@ -96,6 +111,7 @@ export class Painter {
     this.shake = Math.max(0, this.shake - dt);
     g.save();
     g.drawImage(this.back, 0, 0, w, h);
+    if (this.fade > 0) { g.globalAlpha = this.fade; g.drawImage(this.old, 0, 0, w, h); g.globalAlpha = 1; this.fade = Math.max(0, this.fade - dt / 1.2); }
     if (this.shake > 0) g.translate(Math.sin(this.time * 90) * this.shake * 14, Math.cos(this.time * 70) * this.shake * 10);
 
     game.cols.forEach((c, x) => {
@@ -133,6 +149,18 @@ export class Painter {
       const y = n.y - (1.3 - n.life) * s * 0.8;
       g.lineWidth = n.size * 0.22; g.strokeStyle = "#17324a"; g.strokeText(n.text, n.x, y);
       g.fillStyle = "#fff6e6"; g.fillText(n.text, n.x, y);
+    }
+    if (this.title && (this.title.life -= dt) <= 0) this.title = null;
+    if (this.title) {
+      const t = this.title;
+      g.globalAlpha = Math.min(1, t.life * 2, (2.6 - t.life) * 5);
+      const text = (s: string, y: number, size: number) => {
+        g.font = `800 ${size}px "Baloo 2", system-ui, sans-serif`;
+        g.lineWidth = size * 0.2; g.strokeStyle = "#17202a"; g.strokeText(s, w / 2, y);
+        g.fillStyle = "#fff6e6"; g.fillText(s, w / 2, y);
+      };
+      text(t.big, h * 0.2, s * 1.05);
+      t.lines.forEach((l, i) => text(l, h * 0.2 + s * (0.95 + i * 0.6), s * (i ? 0.4 : 0.56)));
     }
     g.restore();
   }

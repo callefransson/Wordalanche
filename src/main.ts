@@ -1,5 +1,6 @@
 import { Game, GameEvent, PRICE, Power, Saved, Tile } from "./game.js";
 import { Painter } from "./draw.js";
+import { stage } from "./stages.js";
 import { sound, tone, wake } from "./sound.js";
 import { Dictionary, LETTERS, wordValue } from "./words.js";
 
@@ -31,13 +32,25 @@ function onEvent(e: GameEvent) {
     navigator.vibrate?.(20);
   } else if (e.type === "wrong") {
     painter.reject(e.tiles);
-    say(e.word.length < 3 ? "Minst tre bokstäver" : `${e.word.toUpperCase()} finns inte i ordlistan`);
+    say(e.short ? `Minst ${game!.rules.min === 4 ? "fyra" : "tre"} bokstäver` : `${e.word.toUpperCase()} finns inte i ordlistan`);
     tone(170, 0.16, "square", 0.05, 0, 0.7);
   } else if (e.type === "blast") { painter.burst(e.cells, 2); tone(130, 0.45, "sawtooth", 0.16, 0, 0.25); navigator.vibrate?.(60); }
   else if (e.type === "land") tone(120, 0.06, "sine", 0.09, 0, 0.6);
   else if (e.type === "freeze") { tone(1400, 0.4, "sine", 0.07, 0, 1.5); say("Fryst i 10 sekunder"); }
-  else if (e.type === "level") { say(`Nivå ${e.level}! Nu går det fortare`, 2.2); tone(523, 0.12); tone(784, 0.2, "triangle", 0.12, 0.12); }
+  else if (e.type === "stage") {
+    enter(e.stage, `+${e.bonus} mynt`);
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, "triangle", 0.12, 0.3 + i * 0.1));
+  }
   else if (e.type === "over") finish();
+}
+
+/** Shows a stage: its view, wall colour and title. */
+function enter(n: number, extra = "") {
+  const s = stage(n), root = document.documentElement.style;
+  painter.setScene(s.scene);
+  root.setProperty("--wall", s.scene.wall[0]); root.setProperty("--gap", s.scene.wall[1]);
+  const stricter = n > 1 && s.min > stage(n - 1).min;
+  painter.announce(`Etapp ${n}`, [s.scene.name, ...(stricter ? [`Nu minst ${s.min} bokstäver`] : []), ...(extra ? [extra] : [])]);
 }
 
 function finish() {
@@ -45,11 +58,11 @@ function finish() {
   if (isRecord) { record = g.score; store("ordras.best", String(record)); }
   $("overTitle").textContent = isRecord ? "Nytt rekord!" : "Raset nådde toppen";
   $("overScore").textContent = sv(g.score);
-  $("overInfo").textContent = g.words ? `${g.words} ord. Bästa ordet var ${g.bestWord.toUpperCase()} med ${sv(g.bestPoints)} poäng.` : "Inga ord den här gången.";
+  $("overInfo").textContent = g.words ? `Du nådde etapp ${g.stage} och hittade ${g.words} ord. Bästa ordet var ${g.bestWord.toUpperCase()} med ${sv(g.bestPoints)} poäng.` : "Inga ord den här gången.";
   tone(300, 0.7, "triangle", 0.14, 0, 0.3);
   arm(null); show("over");
 }
-function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved); arm(null); message = ""; show(null); }
+function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved); enter(game.stage); arm(null); message = ""; show(null); }
 
 /* Input: drag across letters, or tap them one by one and tap the last one again to send. */
 let dragging = false, moved = false, tapSend = false;
@@ -111,7 +124,7 @@ const set = (id: string, text: string) => { const e = $(id); if (e.textContent !
 function hud(dt: number) {
   const g = game;
   if (!g) return;
-  set("score", sv(g.score)); set("best", sv(Math.max(record, g.score))); set("coins", String(g.coins)); set("level", String(g.level));
+  set("score", sv(g.score)); set("found", `${g.found}/${g.rules.goal}`); set("best", `Rekord: ${sv(Math.max(record, g.score))}`); set("coins", String(g.coins)); set("stage", String(g.stage));
   messageLeft -= dt;
   const line = $("line"), word = g.word.toUpperCase();
   line.className = word ? (g.valid ? "good" : "typing") : "";

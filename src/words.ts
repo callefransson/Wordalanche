@@ -11,10 +11,11 @@ const FREQ: Record<string, number> = {
   r: 8.5, n: 8, t: 8, s: 6.5, l: 5.5, d: 4.5, k: 4, g: 3.5, m: 3.5, v: 2.3, f: 2, p: 2.2, h: 2, b: 2, j: 0.8, c: 0.5, x: 0.35, z: 0.25,
 };
 
-export function randomLetter(rnd: () => number, kind?: "vowel" | "consonant"): string {
+export function randomLetter(rnd: () => number, kind?: "vowel" | "consonant", spice = 0): string {
+  const weight = (l: string) => FREQ[l] * (VALUE[l] > 2 ? 1 + spice : 1);
   const pool = LETTERS.filter(l => !kind || VOWELS.includes(l) === (kind === "vowel"));
-  let r = rnd() * pool.reduce((s, l) => s + FREQ[l], 0);
-  for (const l of pool) if ((r -= FREQ[l]) <= 0) return l;
+  let r = rnd() * pool.reduce((s, l) => s + weight(l), 0);
+  for (const l of pool) if ((r -= weight(l)) <= 0) return l;
   return pool[0];
 }
 
@@ -32,7 +33,7 @@ export class Dictionary {
   private all: Set<string>;
   private root: Node = { next: {} };
   /** `common` is the well-known subset, used to make sure there is always something to find. */
-  constructor(all: string[], common: string[]) {
+  constructor(all: string[], private common: string[]) {
     this.all = new Set(all);
     for (const w of common) {
       let n = this.root;
@@ -40,10 +41,15 @@ export class Dictionary {
       n.end = true;
     }
   }
+  /** A well-known word of a given length, among the `known` most common ones. */
+  pick(rnd: () => number, from: number, to: number, known: number): string {
+    const pool = this.common.slice(0, known).filter(w => w.length >= from && w.length <= to);
+    return pool[Math.floor(rnd() * pool.length)] ?? "";
+  }
   has(word: string) { return this.all.has(word); }
 
-  /** Finds a well-known word on the board (columns of letters, bottom first). */
-  find(cols: string[][]): [number, number][] | null {
+  /** Finds a well-known word of at least `min` letters on the board (columns of letters, bottom first). */
+  find(cols: string[][], min = 3): [number, number][] | null {
     const used = cols.map(c => c.map(() => false));
     const path: [number, number][] = [];
     const walk = (x: number, y: number, node: Node): boolean => {
@@ -51,7 +57,7 @@ export class Dictionary {
       if (!n || used[x][y]) return false;
       used[x][y] = true;
       path.push([x, y]);
-      if (n.end) return true;
+      if (n.end && path.length >= min) return true;
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
         if ((dx || dy) && walk(x + dx, y + dy, n)) return true;
       used[x][y] = false;

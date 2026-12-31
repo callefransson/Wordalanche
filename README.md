@@ -9,7 +9,8 @@ Currently in Swedish, with English planned.
 - Drag across neighbouring letters (diagonals count) to spell a word of three or more letters. You can also tap the letters one by one and tap the last one again to send the word.
 - Long words and rare letters score more. Finding words quickly in a row builds a combo.
 - Words earn coins for a bomb (30), a ten-second freeze (40) or a letter swap (25).
-- Letters fall faster every eight words. The game ends when a column reaches the top.
+- The first board is made of ready-to-find words. After that every stage is faster, helps less and brings rarer letters, and has its own colours. From stage 5, words need at least four letters.
+- The game ends when a column reaches the top.
 
 ## Run it
 
@@ -29,6 +30,7 @@ TypeScript and canvas, with no game engine or runtime dependencies.
 | File | What it does |
 | --- | --- |
 | `src/game.ts` | All rules: falling, gravity, scoring, combos, power-ups. No drawing. |
+| `src/stages.ts` | Difficulty and colours of each stage |
 | `src/words.ts` | Letter values and frequencies, the dictionary, and the word finder |
 | `src/draw.ts` | Draws the board, tiles and effects |
 | `src/main.ts` | Touch input, menus and saved record |
@@ -38,7 +40,7 @@ TypeScript and canvas, with no game engine or runtime dependencies.
 | `tools/build_words.py` | Rebuilds the word lists |
 | `tools/simulate.mjs` | The test bot |
 
-To change the difficulty, start with `pace`, `PRICE` and `WORDS_PER_LEVEL` in `src/game.ts`.
+To change the difficulty, edit `src/stages.ts`. Power-up prices are in `PRICE` in `src/game.ts`.
 
 ## Word lists
 
