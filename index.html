@@ -48,7 +48,7 @@ header p{margin:0;font-size:13px;line-height:1.1;text-align:right}header b{displ
 .tag{font-size:20px;font-weight:800;line-height:1.2}
 #overScore{font-size:56px;font-weight:800;line-height:1;color:var(--red);margin-bottom:8px}
 #keys{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-bottom:14px}#keys button{min-height:46px;border-radius:10px;background:#f3dfba;color:var(--ink);font-size:20px;box-shadow:0 3px 0 #c3a577}
-.credit{font-size:13px;margin:12px 0 0!important}
+#about{text-align:left}#about h2{text-align:center}#about a{color:var(--red);font-weight:700}#startBest{display:block;margin-bottom:10px}#startBest:empty{display:none}
 </style>
 </head>
 <body>
@@ -78,7 +78,12 @@ header p{margin:0;font-size:13px;line-height:1.1;text-align:right}header b{displ
       </ul>
       <button class="go" id="play" disabled>Laddar ordlistan…</button>
       <b id="startBest"></b>
-      <p class="credit">Ordlista: Göran Andersson (LGPL). Ordfrekvens: wordfreq (CC BY-SA 4.0).</p>
+      <div><button class="plain" id="credits">Om spelet</button></div>
+    </section>
+    <section class="card" id="about" hidden><h2>Om spelet</h2>
+      <p>Ordlistan bygger på den svenska rättstavningsordlistan av Göran Andersson, © 2003–19, licens <a href="https://www.gnu.org/licenses/lgpl-3.0.html">GNU LGPL 3.0</a>. Böjningar är tillagda och ordlängden begränsad. Den finns i öppen form i filen words.txt.</p>
+      <p>Vanliga ord är valda med hjälp av <a href="https://github.com/rspeer/wordfreq">wordfreq</a> av Robyn Speer, licens <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, som bland annat använder SUBTLEX (Marc Brysbaert m.fl.) och <a href="http://www.opensubtitles.org/">OpenSubtitles</a>.</p>
+      <button class="go" id="back">Tillbaka</button>
     </section>
     <section class="card" id="pause" hidden><h2>Paus</h2><p id="best"></p><button class="go" id="resume">Fortsätt</button><button class="plain" id="restart">Börja om</button> <button class="plain" id="sound">Ljud: på</button></section>
     <section class="card" id="over" hidden><h2 id="overTitle"></h2><div id="overScore"></div><p id="overInfo"></p><button class="go" id="again">Spela igen</button></section>

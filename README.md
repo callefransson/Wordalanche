@@ -6,10 +6,10 @@ Currently in Swedish, with English planned.
 
 ## How to play
 
-- Drag across neighbouring letters (diagonals count) to spell a word of three or more letters. You can also tap the letters one by one and tap the last one again to send the word.
+- Drag across neighbouring letters (diagonals count) to spell a word. Two letters are enough at first. You can also tap the letters one by one and tap the last one again to send the word.
 - Long words and rare letters score more. Finding words quickly in a row builds a combo.
 - Words earn coins for a bomb (30), a ten-second freeze (40) or a letter swap (25).
-- The first board is made of ready-to-find words. After that every stage is faster, helps less and brings rarer letters, and has its own colours. From stage 5, words need at least four letters.
+- The first board is made of ready-to-find words. After that every stage is faster, helps less and brings rarer letters, and has its own colours. Words need at least three letters from stage 4 and four from stage 7.
 - The game ends when a column reaches the top.
 
 ## Run it

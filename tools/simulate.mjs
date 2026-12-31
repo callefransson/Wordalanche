@@ -18,7 +18,7 @@ for (const every of [4, 6, 9, 12, 20]) {
       const a = performance.now(); g.tick(1 / 60); worst = Math.max(worst, performance.now() - a); t += 1 / 60;
       if (t >= next && !g.over) {
         next = t + every; looks++;
-        const p = dict.find(g.letters(), g.rules.min);
+        const p = dict.find(g.letters(), Math.max(3, g.rules.min));
         if (!p) { stuck++; next = t + 1; continue; }
         const before = g.words; p.forEach(([x, y]) => g.touch(g.cols[x][y])); g.submit();
         if (g.words !== before + 1) throw new Error(`a found word was refused: ${p.length} letters, stage ${g.stage}, over ${g.over}`);

@@ -20,7 +20,7 @@ export function randomLetter(rnd: () => number, kind?: "vowel" | "consonant", sp
 }
 
 /** Longer words multiply the letter sum. */
-const MULT = [0, 0, 0, 1, 2, 3, 5, 8, 12, 16, 20];
+const MULT = [0, 0, 0.5, 1, 2, 3, 5, 8, 12, 16, 20];
 export function wordValue(word: string): number {
   let sum = 0;
   for (const c of word) sum += VALUE[c] ?? 0;

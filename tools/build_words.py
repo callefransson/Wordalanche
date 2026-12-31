@@ -11,6 +11,10 @@ for l in open(f"{src}/index.aff", encoding="utf-8"):
         add, _, cont = p[3].partition("/")
         rules[p[1]].append((p[0], strip, "" if add == "0" else add, re.compile(p[4] + "$" if p[0] == "SFX" else "^" + p[4]), cont))
 OK = re.compile(r"^[abcdefghijklmnoprstuvxyzåäö]{3,10}$")
+# Two-letter words are picked by hand: the dictionary mixes them with units and abbreviations.
+TWO = """ah aj al ar as av ax be bi bo bu by bä da de di do du dy då dö ed ej ek el en er ex fe fy få fä ge gå
+    ha he ho hu hy hå hö id il in is ja jo ju ko kö la le li lo ly lä mo mu må mö ni nu ny nå nä oh oj ok
+    om os på ro rå sa se si so sy så ta te to tu ty tå tö ur ut uv va ve vi vy yl yr åh åk ål ån år ås åt äh än är ät öh ök öl öm ön ös""".split()
 words, rude = set(), set()
 def emit(w, f):
     w = w.replace("é", "e")
@@ -37,7 +41,7 @@ for i, b in enumerate(msgpack.load(gzip.open(f"{wf}/large_sv.msgpack.gz"), raw=F
     for w in b:
         if w in words and w not in rude and len(w) <= 7: common.append(w)
 common = common[:9000]
-open(f"{out}/words.txt", "w").write("\n".join(sorted(words)))
+open(f"{out}/words.txt", "w").write("\n".join(sorted(words | set(TWO))))
 open(f"{out}/common.txt", "w").write("\n".join(common))
 print(len(words), len(rude), len(common), common[:20], common[-20:])
 for w in "hus huset kvarts bil bilar springa sprang älg älgen räv ö sjö katt hund bröd zebra åka gick vackra xylofon jul julen är och yxa zon".split(): print(w, w in words, end="; ")

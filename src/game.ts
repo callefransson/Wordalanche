@@ -108,7 +108,7 @@ export class Game {
     this.combo = this.comboLeft > 0 ? Math.min(5, this.combo + 1) : 1;
     this.comboLeft = COMBO_TIME;
     const points = Math.round(base * 10 * (1 + (this.combo - 1) * 0.5));
-    const coins = Math.max(2, Math.round(base / 2));
+    const coins = Math.max(1, Math.round(base / 2));
     this.score += points; this.coins += coins; this.words++;
     if (points > this.bestPoints) { this.bestPoints = points; this.bestWord = word; }
     this.emit({ type: "word", word, points, coins, combo: this.combo, cells: this.remove(tiles) });
@@ -151,6 +151,8 @@ export class Game {
     return randomLetter(this.rnd, all.length > 5 ? (share < 0.35 ? "vowel" : share > 0.45 ? "consonant" : undefined) : undefined, this.rules.spice);
   }
 
+  /** Two-letter words count early on, but there should always be a longer one to find too. */
+  private get helpful() { return Math.max(3, this.rules.min); }
   private gift(from: number, to: number) { return this.dict.pick(this.rnd, from, to, this.rules.known); }
 
   /** Plans drops that land side by side and spell a word, where the pile is low and even enough. */
@@ -175,7 +177,7 @@ export class Game {
     const next = this.queue.shift();
     if (next && open[next.col] > 0 && this.cols[next.col].length < ROWS - 2) ({ ch, col } = next);
     const board = this.letters();
-    if (board.flat().length > 8 && !this.dict.find(board, this.rules.min)) [col, ch] = this.rescue(board, open) ?? [col, ch];
+    if (board.flat().length > 8 && !this.dict.find(board, this.helpful)) [col, ch] = this.rescue(board, open) ?? [col, ch];
     this.falling.push({ tile: this.make(ch, ROWS + 0.3), col });
   }
 
@@ -187,7 +189,7 @@ export class Game {
       for (let i = 0; i < LETTERS.length; i++) {
         const ch = LETTERS[(start + i) % LETTERS.length];
         const test = board.map((c, j) => j === x ? [...c, ch] : c);
-        if (this.dict.find(test, this.rules.min)) return [x, ch];
+        if (this.dict.find(test, this.helpful)) return [x, ch];
       }
     }
     return null;

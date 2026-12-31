@@ -16,7 +16,7 @@ let armed: "bomb" | "swap" | null = null, swapping: Tile | null = null;
 let record = Number(read("ordras.best")) || 0, message = "", messageLeft = 0;
 
 function show(id: string | null) {
-  for (const p of ["start", "pause", "over", "letters"]) $(p).hidden = p !== id;
+  for (const p of ["start", "about", "pause", "over", "letters"]) $(p).hidden = p !== id;
   paused = id !== null;
   $("cover").hidden = id === null;
 }
@@ -32,7 +32,7 @@ function onEvent(e: GameEvent) {
     navigator.vibrate?.(20);
   } else if (e.type === "wrong") {
     painter.reject(e.tiles);
-    say(e.short ? `Minst ${game!.rules.min === 4 ? "fyra" : "tre"} bokstäver` : `${e.word.toUpperCase()} finns inte i ordlistan`);
+    say(e.short ? `Minst ${["", "", "två", "tre", "fyra"][game!.rules.min]} bokstäver` : `${e.word.toUpperCase()} finns inte i ordlistan`);
     tone(170, 0.16, "square", 0.05, 0, 0.7);
   } else if (e.type === "blast") { painter.burst(e.cells, 2); tone(130, 0.45, "sawtooth", 0.16, 0, 0.25); navigator.vibrate?.(60); }
   else if (e.type === "land") tone(120, 0.06, "sine", 0.09, 0, 0.6);
@@ -109,6 +109,8 @@ $("keys").append(...[...LETTERS].map(l => {
 }));
 $("cancel").addEventListener("click", () => { swapping = null; show(null); });
 $("play").addEventListener("click", () => { wake(); play(); });
+$("credits").addEventListener("click", () => show("about"));
+$("back").addEventListener("click", () => show("start"));
 $("again").addEventListener("click", () => { wake(); play(); });
 $("restart").addEventListener("click", () => play());
 $("resume").addEventListener("click", () => { wake(); show(null); });
