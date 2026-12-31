@@ -104,11 +104,15 @@ export class Game {
     const word = this.word, tiles = this.path;
     if (tiles.length < 2) { this.path = []; return; }
     if (!this.valid) { this.path = []; this.emit({ type: "wrong", word, tiles, short: tiles.length < this.rules.min }); return; }
+    if (tiles.length < 3) { // only clears letters: no points, coins, combo or stage progress
+      this.emit({ type: "word", word, points: 0, coins: 0, combo: 1, cells: this.remove(tiles) });
+      return;
+    }
     const base = wordValue(word);
     this.combo = this.comboLeft > 0 ? Math.min(5, this.combo + 1) : 1;
     this.comboLeft = COMBO_TIME;
     const points = Math.round(base * 10 * (1 + (this.combo - 1) * 0.5));
-    const coins = Math.max(1, Math.round(base / 2));
+    const coins = Math.max(2, Math.round(base / 2));
     this.score += points; this.coins += coins; this.words++;
     if (points > this.bestPoints) { this.bestPoints = points; this.bestWord = word; }
     this.emit({ type: "word", word, points, coins, combo: this.combo, cells: this.remove(tiles) });

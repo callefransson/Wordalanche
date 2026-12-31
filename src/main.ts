@@ -26,8 +26,8 @@ function arm(p: typeof armed) { armed = p; if (game) game.path = []; }
 function onEvent(e: GameEvent) {
   if (e.type === "word") {
     painter.burst(e.cells);
-    painter.note(e.cells, "+" + sv(e.points), e.points >= 300);
-    say(`${e.word.toUpperCase()} +${sv(e.points)}${e.combo > 1 ? `, kombo ${e.combo}` : ""}`);
+    if (e.points) painter.note(e.cells, "+" + sv(e.points), e.points >= 300);
+    say(!e.points ? `${e.word.toUpperCase()} rensar, men ger inga poäng` : `${e.word.toUpperCase()} +${sv(e.points)}${e.combo > 1 ? `, kombo ${e.combo}` : ""}`);
     for (let i = 0; i < Math.min(6, e.word.length); i++) tone(392 * 2 ** ([0, 4, 7, 12, 16, 19][i] / 12) * (1 + (e.combo - 1) * 0.06), 0.16, "triangle", 0.12, i * 0.055);
     navigator.vibrate?.(20);
   } else if (e.type === "wrong") {
