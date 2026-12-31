@@ -5,8 +5,8 @@ export const COLS = 7, ROWS = 9;
 export const PRICE = { bomb: 30, freeze: 40, swap: 25, hint: 15, shuffle: 20, plow: 45 } as const;
 export type Power = keyof typeof PRICE;
 /** Tools and bonuses unlocked by achievements. None of them changes what a word is worth. */
-export interface Perks { tools: Power[]; coins: number; bonus: number; freeze: number; discount: number; blast: number }
-export const NO_PERKS: Perks = { tools: ["bomb", "freeze", "swap"], coins: 0, bonus: 0, freeze: 0, discount: 0, blast: 0 };
+export interface Perks { tools: Power[]; coins: number; bonus: number; freeze: number; discount: number; blast: number; free: number }
+export const NO_PERKS: Perks = { tools: ["bomb", "freeze", "swap"], coins: 0, bonus: 0, freeze: 0, discount: 0, blast: 0, free: 0 };
 /** y counts rows from the floor, so a settled tile's y equals its index in the column. */
 export interface Tile { id: number; ch: string; y: number; v: number }
 export interface Falling { tile: Tile; col: number }
@@ -136,7 +136,7 @@ export class Game {
     this.emit({ type: "stage", stage: this.stage, bonus });
   }
 
-  price(p: Power) { return PRICE[p] - this.perks.discount; }
+  price(p: Power) { return this.tools < this.perks.free ? 0 : PRICE[p] - this.perks.discount; }
   private pay(p: Power) { this.coins -= this.price(p); this.tools++; }
   can(p: Power) { return !this.over && this.perks.tools.includes(p) && this.coins >= this.price(p) && !(p === "freeze" && this.frozen > 0); }
   freeze() {

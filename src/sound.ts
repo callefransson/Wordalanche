@@ -84,6 +84,8 @@ const effects = {
     [3, 5, 7].forEach(s => bell(note(s), 1.3, 0.12, 0.85));
   },
   award() { [5, 7, 8, 10].forEach((s, i) => bell(note(s), 0.7, 0.13, i * 0.08)); },
+  /** A flame catching, then a warm rising chord. */
+  streak() { air(500, 2200, 0.5, 0.3, { q: 0.6, attack: 0.2 }); [0, 2, 4, 5, 7].forEach((s, i) => bell(note(s, 440), 1, 0.15, 0.2 + i * 0.1)); },
   bomb() { tone(150, 0.6, 0.8, { slide: 0.28 }); air(2600, 200, 0.7, 1.1, { type: "lowpass", q: 0.5 }); air(700, 350, 0.3, 0.9, { q: 0.7 }); for (let i = 0; i < 4; i++) air(900, 400, 0.07, 0.6, { delay: 0.25 + i * 0.09 + Math.random() * 0.05 }); },
   freeze() { [10, 8, 11, 9, 12].forEach((s, i) => tone(note(s, 880), 0.45, 0.06, { delay: i * 0.05 })); air(5000, 7500, 0.6, 0.06, { q: 2, attack: 0.2 }); },
   hint() { bell(note(4), 0.4, 0.12); bell(note(7), 0.6, 0.12, 0.1); },

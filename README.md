@@ -10,6 +10,7 @@ Currently in Swedish, with English planned.
 - Long words and rare letters score more. Finding words quickly in a row builds a combo.
 - Words earn coins for a bomb (30), a ten-second freeze (40) or a letter swap (25).
 - The first board is made of ready-to-find words. After that every stage is faster, helps less and brings rarer letters, and has its own colours. Words need at least three letters from stage 4 and four from stage 7.
+- Finding 8 words in a day, in any round, keeps a daily streak going. Every seventh day in a row earns a frost day, which covers a missed day by itself.
 - The round is saved as you play, so you can close the game and continue later.
 - The game ends when a column reaches the top.
 
@@ -52,6 +53,7 @@ TypeScript and canvas, with no game engine or runtime dependencies.
 | `src/game.ts` | All rules: falling, gravity, scoring, combos, tools. No drawing. |
 | `src/stages.ts` | Difficulty and colours of each stage |
 | `src/achievements.ts` | Achievements and what they unlock |
+| `src/streak.ts` | The daily streak |
 | `src/words.ts` | Letter values and frequencies, scoring, the dictionary, and the word finder |
 | `src/draw.ts` | Draws the board, tiles and effects |
 | `src/main.ts` | Touch input, menus, saved rounds and records |

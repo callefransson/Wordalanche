@@ -2,6 +2,7 @@ import { COLS, Game, GameEvent, PRICE, Power, ROWS, Saved, Tile } from "./game.j
 import { Painter, scenery } from "./draw.js";
 import { stage } from "./stages.js";
 import { ACHIEVEMENTS, Progress, START, award, perks } from "./achievements.js";
+import { DAILY, NO_STREAK, Streak, bonus, count, dayOf, reached, refresh, shift } from "./streak.js";
 import * as online from "./online.js";
 import { MODES, Mode, setMode, sfx, wake } from "./sound.js";
 import { Dictionary, LETTERS, wordValue } from "./words.js";
@@ -35,10 +36,14 @@ progress.stage = Math.max(progress.stage, stats.stage);
 progress.score = Math.max(progress.score, Number(read("ordras.best")) || 0);
 progress.longest = Math.max(progress.longest, stats.word.length);
 
+const streak: Streak = structuredClone(NO_STREAK);
+try { Object.assign(streak, JSON.parse(read("ordras.streak") ?? "{}")); } catch { /* start fresh */ }
+const days = (n: number) => `${sv(n)} ${n === 1 ? "dag" : "dagar"}`;
+
 let record = Number(read("ordras.best")) || 0, message = "", messageLeft = 0;
 
 function show(id: string | null) {
-  for (const p of ["howto", "about", "records", "ranking", "medals", "confirm", "pause", "over", "letters"]) $(p).hidden = p !== id;
+  for (const p of ["howto", "about", "records", "ranking", "medals", "streakCard", "confirm", "pause", "over", "letters"]) $(p).hidden = p !== id;
   $("cover").hidden = id === null;
   $("menu").hidden = game !== null;
   paused = id !== null || !game;
@@ -52,16 +57,16 @@ function achieve() {
   store("ordras.progress", JSON.stringify(progress));
   if (!fresh.length) return;
   if (game) game.perks = perks(progress);
-  for (const a of fresh) toasts.push([`Utmärkelse: ${a.name}`, a.reward]);
-  if (toasts.length === fresh.length) toast();
+  for (const a of fresh) tell(`Utmärkelse: ${a.name}`, a.reward, sfx.award);
 }
-const toasts: [string, string][] = [];
+const toasts: [string, string, () => void][] = [];
+function tell(title: string, text: string, play: () => void) { if (toasts.push([title, text, play]) === 1) toast(); }
 function toast() {
   const t = toasts[0], box = $("toast");
   box.classList.toggle("on", !!t);
   if (!t) return;
   box.querySelector("b")!.textContent = t[0]; box.querySelector("span")!.textContent = t[1];
-  sfx.award();
+  t[2]();
   setTimeout(() => { box.classList.remove("on"); setTimeout(() => { toasts.shift(); toast(); }, 350); }, 2800);
 }
 
@@ -73,6 +78,12 @@ function onEvent(e: GameEvent) {
       progress.combo = Math.max(progress.combo, e.combo);
       progress.score = Math.max(progress.score, game!.score);
       if (/[cxz]/.test(e.word)) progress.rare++;
+      const today = dayOf(new Date());
+      if (count(streak, today)) {
+        progress.streak = Math.max(progress.streak, streak.days);
+        tell(streak.days === 1 ? "Dagens ord klara!" : `${days(streak.days)} i rad!`, `+${bonus(streak, today)} mynt i varje ny omgång idag${streak.days % 7 ? "" : " och en frostdag"}`, sfx.streak);
+      }
+      store("ordras.streak", JSON.stringify(streak));
       achieve();
     }
     painter.burst(e.cells);
@@ -120,6 +131,30 @@ function bank(s: Saved) {
   return isRecord;
 }
 
+/** The flame in the menu and the week in its card. */
+function showStreak() {
+  const today = dayOf(new Date()), before = streak.days, what = refresh(streak, today), lit = reached(streak, today);
+  store("ordras.streak", JSON.stringify(streak));
+  if (what === "saved") tell("Din svit är räddad!", `En frostdag täckte dagen du missade. ${days(streak.days)} i rad.`, sfx.freeze);
+  if (what === "lost" && before > 1) tell("Ny chans", `Din svit på ${days(before)} tog slut. Hitta ${DAILY} ord idag och börja om.`, sfx.hint);
+  const left = Math.min(DAILY, streak.words), b = $("streak");
+  b.classList.toggle("lit", lit);
+  b.style.setProperty("--w", `${lit ? 100 : left / DAILY * 100}%`);
+  $("streakDays").textContent = streak.days ? `${days(streak.days)} i rad` : "Starta en svit";
+  $("streakToday").textContent = lit ? "Klart idag" : `${left}/${DAILY} ord idag`;
+  $("streakBig").textContent = String(streak.days); $("streakUnit").textContent = streak.days === 1 ? "dag i rad" : "dagar i rad";
+  $("streakInfo").textContent = lit ? `Dagens ord är klara. Du får ${bonus(streak, today)} extra mynt i varje ny omgång idag.` : `Hitta ${DAILY - left} ord till idag för att ${streak.days ? "hålla sviten vid liv" : "tända lågan"}.`;
+  $("streakBest").textContent = days(streak.best); $("streakFrost").textContent = `${streak.frost} av 2`;
+  const monday = shift(today, -((new Date().getDay() + 6) % 7));
+  $("week").replaceChildren(...["M", "T", "O", "T", "F", "L", "S"].map((l, i) => {
+    const day = shift(monday, i), li = document.createElement("li"), iced = streak.iced.includes(day), done = streak.done.includes(day);
+    li.className = done ? "done" : iced ? "iced" : day === today ? "now" : "";
+    li.append(icon(iced && !done ? "frost" : "flame"), l);
+    li.setAttribute("aria-label", `${["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"][i]}: ${done ? "klar" : iced ? "frostdag" : "inte klar"}`);
+    return li;
+  }));
+}
+
 /** The main menu. Any round in progress is saved first. */
 function menu() {
   saveRound();
@@ -128,6 +163,7 @@ function menu() {
   $("continue").hidden = !s;
   $("play").className = s ? "second" : "first";
   if (s) $("saved").textContent = `Etapp ${s.stage ?? 1}, ${sv(s.score)} poäng`;
+  showStreak();
   show(null);
   backdrop();
 }
@@ -150,7 +186,8 @@ function finish() {
   sfx.over();
   arm(null); show("over");
 }
-function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved, perks(progress)); enter(game.stage); arm(null); message = ""; show(null); saveRound(); }
+function startPerks() { const p = perks(progress); p.coins += bonus(streak, dayOf(new Date())); return p; }
+function play(saved?: Saved) { if (!dict) return; game = new Game(dict, onEvent, Math.random, saved, startPerks()); enter(game.stage); arm(null); message = ""; show(null); saveRound(); }
 
 /* Leaderboard */
 let lastLog: Game["log"] = null;
@@ -207,6 +244,7 @@ function icon(name: string) {
   s.setAttribute("class", "ic"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", `#i-${name}`); s.append(u);
   return s;
 }
+$("streak").addEventListener("click", () => { showStreak(); show("streakCard"); });
 $("showMedals").addEventListener("click", () => {
   $("medalCount").textContent = `${progress.done.length} av ${ACHIEVEMENTS.length} klara`;
   $("medalList").replaceChildren(...ACHIEVEMENTS.map(a => {
@@ -291,7 +329,7 @@ $("resume").addEventListener("click", () => { wake(); show(null); });
 const pause = () => { if (game && !paused) { dragging = false; game.path = []; arm(null); show("pause"); saveRound(); } };
 $("stop").addEventListener("click", pause);
 addEventListener("pagehide", saveRound);
-document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); else if (!game) showStreak(); });
 const switches = document.querySelectorAll(".sound");
 let mode = (read("ordras.sound") ?? "on") as Mode;
 if (!MODES.includes(mode)) mode = "on";
