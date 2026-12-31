@@ -3,7 +3,7 @@ import { Painter, scenery } from "./draw.js";
 import { stage } from "./stages.js";
 import { ACHIEVEMENTS, Progress, START, award, perks } from "./achievements.js";
 import * as online from "./online.js";
-import { sfx, sound, wake } from "./sound.js";
+import { MODES, Mode, setMode, sfx, wake } from "./sound.js";
 import { Dictionary, LETTERS, wordValue } from "./words.js";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -292,11 +292,21 @@ const pause = () => { if (game && !paused) { dragging = false; game.path = []; a
 $("stop").addEventListener("click", pause);
 addEventListener("pagehide", saveRound);
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
-sound.on = read("ordras.sound") !== "off";
 const switches = document.querySelectorAll(".sound");
-const label = () => { for (const b of switches) { b.querySelector("span")!.textContent = sound.on ? "Ljud: på" : "Ljud: av"; b.querySelector("use")!.setAttribute("href", sound.on ? "#i-on" : "#i-off"); } };
-for (const b of switches) b.addEventListener("click", () => { sound.on = !sound.on; store("ordras.sound", sound.on ? "on" : "off"); label(); });
-label();
+let mode = (read("ordras.sound") ?? "on") as Mode;
+if (!MODES.includes(mode)) mode = "on";
+function applySound() {
+  setMode(mode);
+  for (const b of switches) { b.querySelector("span")!.textContent = { on: "Ljud: på", always: "Ljud: alltid", off: "Ljud: av" }[mode]; b.querySelector("use")!.setAttribute("href", mode === "off" ? "#i-off" : "#i-on"); }
+}
+for (const b of switches) b.addEventListener("click", () => {
+  mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+  store("ordras.sound", mode); applySound();
+  void wake().then(() => sfx.word(4, 1)); // lets you hear that it works
+});
+applySound();
+// Browsers can silence the game after a call or a switch between apps: any tap brings it back.
+for (const t of ["pointerup", "touchend", "click"]) document.addEventListener(t, () => void wake(), { capture: true, passive: true });
 
 const set = (id: string, text: string) => { const e = $(id); if (e.textContent !== text) e.textContent = text; };
 function hud(dt: number) {

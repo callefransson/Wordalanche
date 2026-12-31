@@ -1,5 +1,13 @@
 /** Every sound is synthesised here, so the game needs no audio files. */
+export type Mode = "on" | "always" | "off";
+/** iPhones mute web sound in silent mode. Where the browser lets us, "always" plays anyway (and pauses other apps' music). */
+const session = (navigator as { audioSession?: { type: string } }).audioSession;
+export const MODES: Mode[] = session ? ["on", "always", "off"] : ["on", "off"];
 export const sound = { on: true };
+export function setMode(m: Mode) {
+  sound.on = m !== "off";
+  try { if (session) session.type = m === "always" ? "playback" : "ambient"; } catch { /* keep the default */ }
+}
 let ctx: BaseAudioContext | null = null, out: AudioNode, noise: AudioBuffer;
 
 /** Connects the sounds to a context. Separate from wake() so tests can render them offline. */
@@ -15,7 +23,11 @@ export function connect(c: BaseAudioContext) {
 }
 /** Browsers only allow sound after a touch. */
 export function wake() {
-  try { if (!ctx) connect(new AudioContext()); void (ctx as AudioContext).resume(); } catch { ctx = null; }
+  try {
+    if (!ctx || ctx.state === "closed") connect(new AudioContext());
+    if (ctx!.state !== "running") return (ctx as AudioContext).resume().catch(() => {});
+  } catch { ctx = null; }
+  return Promise.resolve();
 }
 const ready = () => sound.on && ctx && (ctx.state === "running" || ctx instanceof OfflineAudioContext);
 
