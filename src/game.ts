@@ -12,7 +12,7 @@ export interface Tile { id: number; ch: string; y: number; v: number }
 export interface Falling { tile: Tile; col: number }
 export type GameEvent =
   | { type: "word"; word: string; points: number; coins: number; combo: number; cells: Cell[] }
-  | { type: "wrong"; word: string; tiles: Tile[]; short: boolean }
+  | { type: "wrong"; word: string; tiles: Tile[] }
   | { type: "blast"; cells: Cell[]; col: number; row: number }
   | { type: "plow"; cells: Cell[] } | { type: "shuffle" } | { type: "hint"; tiles: Tile[] } | { type: "land" } | { type: "freeze"; seconds: number } | { type: "stage"; stage: number; bonus: number } | { type: "over" };
 export interface Cell { col: number; row: number; ch: string }
@@ -65,7 +65,7 @@ export class Game {
   }
   get rules() { return stage(this.stage); }
   get word() { return this.path.map(t => t.ch).join(""); }
-  get valid() { return this.path.length >= this.rules.min && this.dict.has(this.word); }
+  get valid() { return this.path.length > 1 && this.dict.has(this.word); }
   letters() { return this.cols.map(c => c.map(t => t.ch)); }
 
   tick(dt: number) {
@@ -115,7 +115,7 @@ export class Game {
   submit() {
     const word = this.word, tiles = this.path;
     if (tiles.length < 2) { this.path = []; return; }
-    if (!this.valid) { this.path = []; this.emit({ type: "wrong", word, tiles, short: tiles.length < this.rules.min }); return; }
+    if (!this.valid) { this.path = []; this.emit({ type: "wrong", word, tiles }); return; }
     if (tiles.length < 3) { // only clears letters: no points, coins, combo or stage progress
       this.emit({ type: "word", word, points: 0, coins: 0, combo: 1, cells: this.remove(tiles) });
       return;
@@ -146,7 +146,7 @@ export class Game {
   /** Points out a word, a longer one if it can. */
   hint() {
     if (!this.can("hint")) return;
-    const board = this.letters(), word = [5, 4, this.helpful].map(n => this.dict.find(board, Math.max(n, this.helpful))).find(Boolean);
+    const board = this.letters(), word = [5, 4, 3].map(n => this.dict.find(board, n)).find(Boolean);
     if (!word) return;
     this.pay("hint"); this.emit({ type: "hint", tiles: word.map(([x, y]) => this.cols[x][y]) });
   }
@@ -157,7 +157,7 @@ export class Game {
     const tiles = this.cols.flat();
     for (let tries = 0; tries < 20; tries++) {
       for (let i = tiles.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [tiles[i].ch, tiles[j].ch] = [tiles[j].ch, tiles[i].ch]; }
-      if (this.dict.find(this.letters(), this.helpful)) break;
+      if (this.dict.find(this.letters())) break;
     }
     this.emit({ type: "shuffle" });
   }
@@ -196,8 +196,6 @@ export class Game {
     return randomLetter(this.rnd, all.length > 5 ? (share < 0.35 ? "vowel" : share > 0.45 ? "consonant" : undefined) : undefined, this.rules.spice);
   }
 
-  /** Two-letter words count early on, but there should always be a longer one to find too. */
-  private get helpful() { return Math.max(3, this.rules.min); }
   private gift(from: number, to: number) { return this.dict.pick(this.rnd, from, to, this.rules.known); }
 
   /** Plans drops that land side by side and spell a word, where the pile is low and even enough. */
@@ -222,7 +220,7 @@ export class Game {
     const next = this.queue.shift();
     if (next && open[next.col] > 0 && this.cols[next.col].length < ROWS - 2) ({ ch, col } = next);
     const board = this.letters();
-    if (board.flat().length > 8 && !this.dict.find(board, this.helpful)) [col, ch] = this.rescue(board, open) ?? [col, ch];
+    if (board.flat().length > 8 && !this.dict.find(board)) [col, ch] = this.rescue(board, open) ?? [col, ch];
     this.falling.push({ tile: this.make(ch, ROWS + 0.3), col });
   }
 
@@ -234,7 +232,7 @@ export class Game {
       for (let i = 0; i < LETTERS.length; i++) {
         const ch = LETTERS[(start + i) % LETTERS.length];
         const test = board.map((c, j) => j === x ? [...c, ch] : c);
-        if (this.dict.find(test, this.helpful)) return [x, ch];
+        if (this.dict.find(test)) return [x, ch];
       }
     }
     return null;

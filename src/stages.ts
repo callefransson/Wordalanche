@@ -20,7 +20,6 @@ export interface Stage {
   /** Words to find before the next stage. */ goal: number;
   /** Seconds between two drops. */ pace: number;
   /** Rows per second. */ speed: number;
-  /** Shortest accepted word. */ min: number;
   /** Chance that the coming drops spell a word side by side. */ gift: number;
   /** Lengths of those words. */ gifts: [number, number];
   /** How many of the most common words those are picked from. */ known: number;
@@ -33,7 +32,6 @@ export function stage(n: number): Stage {
     goal: Math.min(16, 6 + 2 * n),
     pace: Math.max(0.8, 2.8 * 0.87 ** i),
     speed: Math.min(8, 2.6 + 0.45 * i),
-    min: n < 4 ? 2 : n < 7 ? 3 : 4,
     gift: Math.max(0.1, 0.9 - 0.2 * i),
     gifts: ([[3, 4], [3, 5], [4, 5], [4, 6]] as [number, number][])[i] ?? [5, 7],
     known: Math.min(9000, 1200 * 1.7 ** i),

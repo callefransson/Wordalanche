@@ -93,7 +93,7 @@ function onEvent(e: GameEvent) {
     navigator.vibrate?.(20);
   } else if (e.type === "wrong") {
     painter.reject(e.tiles);
-    say(e.short ? `Minst ${["", "", "två", "tre", "fyra"][game!.rules.min]} bokstäver` : `${e.word.toUpperCase()} finns inte i ordlistan`);
+    say(`${e.word.toUpperCase()} finns inte i ordlistan`);
     sfx.wrong();
   } else if (e.type === "blast") { painter.burst(e.cells, 2); sfx.bomb(); navigator.vibrate?.(60); }
   else if (e.type === "land") sfx.land();
@@ -116,8 +116,7 @@ function enter(n: number, extra = "") {
   const s = stage(n), root = document.documentElement.style;
   painter.setScene(s.scene);
   root.setProperty("--wall", s.scene.wall[0]); root.setProperty("--gap", s.scene.wall[1]);
-  const stricter = n > 1 && s.min > stage(n - 1).min;
-  painter.announce(`Etapp ${n}`, [s.scene.name, ...(stricter ? [`Nu minst ${s.min} bokstäver`] : []), ...(extra ? [extra] : [])]);
+  painter.announce(`Etapp ${n}`, [s.scene.name, ...(extra ? [extra] : [])]);
 }
 
 /** Counts a finished or abandoned round towards the records. Returns true on a new best score. */

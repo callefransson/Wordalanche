@@ -23,7 +23,7 @@ export function verify(log: unknown, has: (w: string) => boolean): Verdict | nul
   for (const e of log as unknown[]) {
     if (!Array.isArray(e) || e.length !== 3) return null;
     const [word, c, t] = e as Entry, rules = stage(r.stage);
-    if (typeof word !== "string" || !/^[a-pr-vx-zåäö]{3,10}$/.test(word) || word.length < rules.min || !has(word)) return null;
+    if (typeof word !== "string" || !/^[a-pr-vx-zåäö]{3,10}$/.test(word) || !has(word)) return null;
     if (!Number.isInteger(c) || !Number.isInteger(t) || t < last) return null;
     const gap = (t - last) / 10;
     if (r.words && gap < 0.3) return null; // faster than a finger can swipe
