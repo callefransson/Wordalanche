@@ -15,6 +15,7 @@ export const en: Text = {
     pause: "Paused", restart: "Restart", saveMenu: "Save and go to menu", toBoard: "Add to leaderboard", send: "Send", again: "Play again", toMenu: "To menu",
   },
   labels: { stop: "Pause", board: "Game board", nick: "Nickname", language: "Language" },
+  rain: "WINTER",
   play: "New game", loading: "Loading words…", loadFailed: "The word list could not be loaded",
   sound: { on: "Sound: on", always: "Sound: always", off: "Sound: off" },
   scenes: ["Dusk", "Northern lights", "Midnight", "Dawn", "Winter day", "Sunset", "Storm", "Night of fire"],

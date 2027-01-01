@@ -402,6 +402,7 @@ function applyText() {
   for (const b of document.querySelectorAll<HTMLElement>("#language button")) b.setAttribute("aria-pressed", String(b.dataset.set === lang));
   $("stop").setAttribute("aria-label", T.labels.stop); $("board").setAttribute("aria-label", T.labels.board); $("language").setAttribute("aria-label", T.labels.language);
   $<HTMLInputElement>("nick").placeholder = T.labels.nick;
+  document.querySelectorAll("#rain span").forEach((e, i) => { e.textContent = T.rain[i]; });
   fillKeys(); applySound(); menu();
 }
 /** Word lists are only fetched for the language in use, once. */

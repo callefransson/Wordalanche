@@ -13,6 +13,8 @@ export const sv = {
     pause: "Paus", restart: "Börja om", saveMenu: "Spara och gå till menyn", toBoard: "Till topplistan", send: "Skicka", again: "Spela igen", toMenu: "Till menyn",
   },
   labels: { stop: "Pausa", board: "Spelplan", nick: "Smeknamn", language: "Språk" },
+  /** Six letters that fall behind the menu. */
+  rain: "SNÖRAS",
   play: "Nytt spel", loading: "Laddar ordlistan…", loadFailed: "Ordlistan kunde inte laddas",
   sound: { on: "Ljud: på", always: "Ljud: alltid", off: "Ljud: av" },
   scenes: ["Skymning", "Norrsken", "Midnatt", "Gryning", "Vinterdag", "Solnedgång", "Storm", "Eldnatt"],
