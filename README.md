@@ -12,6 +12,7 @@ Playable in Swedish and English.
 - The first board is made of ready-to-find words. After that every stage is faster, helps less and brings rarer letters, and has its own colours.
 - Finding 8 words in a day, in any round, keeps a daily streak going. Every seventh day in a row earns a frost day, which covers a missed day by itself.
 - To use the bomb, tap the board to see what it will clear, then tap inside the border to set it off. Or hold, move to aim, and let go. Letting go outside the board cancels.
+- Each use makes a tool 50% dearer until the next stage, and the same tool needs 10 seconds before it can be used again. A hinted word gives points but no coins.
 - The hint shows a word with arrows from letter to letter. When a pile is close to the top, the most useful tool you can afford lights up.
 - The round is saved as you play, so you can close the game and continue later.
 - The game ends when a column reaches the top.
@@ -68,7 +69,7 @@ TypeScript and canvas, with no game engine or runtime dependencies.
 | `public/` | Word lists, one folder per language |
 | `tools/` | Builds the word lists, and the test bot |
 
-To change the difficulty, edit `src/stages.ts`. Tool prices are in `PRICE` in `src/game.ts`.
+To change the difficulty, edit `src/stages.ts`. Tool prices are in `PRICE`, and `COOLDOWN` and `PRICE_STEP` limit how often tools are used, in `src/game.ts`.
 
 ## Languages
 
