@@ -1,6 +1,6 @@
 import { COLS, Cell, Game, ROWS, Tile } from "./game.js";
 import { Scene, stage } from "./stages.js";
-import { VALUE } from "./words.js";
+import { ALPHABETS } from "./alphabet.js";
 
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; size: number; color: string; spin: number }
 interface Note { x: number; y: number; text: string; life: number; size: number }
@@ -8,8 +8,7 @@ const INK = "#2a1a12";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Tile colour tells you how valuable the letter is: birch, yellow, red. */
-function paint(ch: string): [face: string, side: string, ink: string] {
-  const v = VALUE[ch];
+function paint(v: number): [face: string, side: string, ink: string] {
   return v >= 7 ? ["#d6452f", "#8e2517", "#fff6e6"] : v >= 3 ? ["#f3b93a", "#b57a12", INK] : ["#f6e8cd", "#c3a577", INK];
 }
 
@@ -41,6 +40,8 @@ export function scenery(g: CanvasRenderingContext2D, w: number, h: number, c: Sc
 
 export class Painter {
   private g: CanvasRenderingContext2D;
+  /** The letters in play, for their values. */
+  abc = ALPHABETS.sv;
   private bits: Bit[] = [];
   private notes: Note[] = [];
   private wrong = new Map<Tile, number>();
@@ -97,7 +98,7 @@ export class Painter {
   burst(cells: Cell[], power = 1) {
     if (calm.matches) return;
     for (const c of cells) {
-      const [x, y] = this.center(c.col, c.row), [face, side] = paint(c.ch);
+      const [x, y] = this.center(c.col, c.row), [face, side] = paint(this.abc.value[c.ch]);
       for (let i = 0; i < 9; i++) {
         const a = Math.random() * 6.3, v = (60 + Math.random() * 190) * power;
         this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, life: 0.5 + Math.random() * 0.35, size: this.size * (0.08 + Math.random() * 0.13), color: i % 3 ? face : side, spin: Math.random() * 6 });
@@ -179,7 +180,7 @@ export class Painter {
     const g = this.g, s = this.size, bad = this.wrong.get(t);
     let x = col * s, y = (ROWS - 1 - t.y) * s;
     if (bad && !calm.matches) x += Math.sin(bad * 60) * s * 0.06;
-    let [face, side, ink] = paint(t.ch);
+    let [face, side, ink] = paint(this.abc.value[t.ch]);
     if (icy) [face, side, ink] = ["#d5eef9", "#86b5c9", "#17324a"];
     if (mark === 1) [face, side, ink] = ["#ffffff", "#9fb9c6", "#17324a"];
     if (mark === 2) [face, side, ink] = ["#8fdcae", "#2f8a5b", "#0d3a26"];
@@ -193,7 +194,7 @@ export class Painter {
     g.font = `700 ${s * 0.56}px "Baloo 2", system-ui, sans-serif`;
     g.fillText(t.ch.toUpperCase(), x + s * 0.47, y + s * 0.67 + sink);
     g.font = `700 ${s * 0.21}px "Baloo 2", system-ui, sans-serif`;
-    g.fillText(String(VALUE[t.ch]), x + s * 0.81, y + s * 0.82 + sink * 0.6);
+    g.fillText(String(this.abc.value[t.ch]), x + s * 0.81, y + s * 0.82 + sink * 0.6);
   }
   private round(x: number, y: number, w: number, h: number, r: number) { const g = this.g; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
 }
