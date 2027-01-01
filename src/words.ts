@@ -68,4 +68,31 @@ export class Dictionary {
       if (walk(x, y, this.root)) return path;
     return null;
   }
+
+  /** The best word to point out: longer is better, but a path that is easy to follow counts more than a clever one. */
+  suggest(cols: string[][], column = -1): [number, number][] | null {
+    const used = cols.map(c => c.map(() => false)), path: [number, number][] = [];
+    let best: [number, number][] | null = null, top = -Infinity;
+    const rate = () => {
+      let turns = 0, crossings = 0;
+      for (let i = 2; i < path.length; i++) {
+        const [a, b, c] = [path[i - 2], path[i - 1], path[i]];
+        if (b[0] - a[0] !== c[0] - b[0] || b[1] - a[1] !== c[1] - b[1]) turns++;
+      }
+      // Two diagonals through the same corner cross each other when their midpoints meet.
+      const mids = path.slice(1).map((p, i) => `${p[0] + path[i][0]},${p[1] + path[i][1]}`);
+      crossings = mids.length - new Set(mids).size;
+      return Math.min(path.length, 6) * 2 - turns * 1.2 - crossings * 5 + (path.some(p => p[0] === column) ? 3 : 0);
+    };
+    const walk = (x: number, y: number, node: Node) => {
+      const n = node.next[cols[x]?.[y]];
+      if (!n || used[x][y]) return;
+      used[x][y] = true; path.push([x, y]);
+      if (n.end && path.length > 2) { const r = rate(); if (r > top) { top = r; best = [...path]; } }
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) walk(x + dx, y + dy, n);
+      used[x][y] = false; path.pop();
+    };
+    for (let x = 0; x < cols.length; x++) for (let y = 0; y < cols[x].length; y++) walk(x, y, this.root);
+    return best;
+  }
 }

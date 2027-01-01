@@ -7,7 +7,7 @@
     "build": "rm -rf dist && tsc && cp -r index.html public/* dist/ && node tools/hash_words.mjs",
     "dev": "npm run build && wrangler dev",
     "check": "wrangler types --include-runtime=true >/dev/null && tsc -p worker",
-    "test": "npm run build && npm run check && esbuild worker/verify.ts --bundle --format=esm --log-level=error --outfile=worker/generated/verify.mjs && node tools/test_text.mjs && node tools/test_streak.mjs && node tools/simulate.mjs",
+    "test": "npm run build && npm run check && esbuild worker/verify.ts --bundle --format=esm --log-level=error --outfile=worker/generated/verify.mjs && node tools/test_text.mjs && node tools/test_streak.mjs && node tools/test_tools.mjs && node tools/simulate.mjs",
     "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
