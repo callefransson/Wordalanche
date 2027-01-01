@@ -11,6 +11,8 @@ Playable in Swedish and English.
 - Words earn coins for a bomb (30), a ten-second freeze (40) or a letter swap (25).
 - The first board is made of ready-to-find words. After that every stage is faster, helps less and brings rarer letters, and has its own colours.
 - Finding 8 words in a day, in any round, keeps a daily streak going. Every seventh day in a row earns a frost day, which covers a missed day by itself.
+- To use the bomb, tap the board to see what it will clear, then tap inside the border to set it off. Or hold, move to aim, and let go. Letting go outside the board cancels.
+- The hint shows a word with arrows from letter to letter. When a pile is close to the top, the most useful tool you can afford lights up.
 - The round is saved as you play, so you can close the game and continue later.
 - The game ends when a column reaches the top.
 

@@ -62,7 +62,7 @@ function show(id: string | null) {
   paused = id !== null || !game;
 }
 function say(text: string, time = 1.6) { message = text; messageLeft = time; }
-function arm(p: typeof armed) { armed = p; if (game) game.path = []; }
+function arm(p: typeof armed) { armed = p; painter.aim = null; if (game) game.path = []; }
 
 /** Saves what was achieved and celebrates anything newly unlocked. */
 function achieve() {
@@ -111,7 +111,7 @@ function onEvent(e: GameEvent) {
   } else if (e.type === "blast") { painter.burst(e.cells, 2); sfx.bomb(); navigator.vibrate?.(60); }
   else if (e.type === "land") sfx.land();
   else if (e.type === "freeze") { sfx.freeze(); say(T.frozen(e.seconds)); }
-  else if (e.type === "hint") { painter.hint(e.tiles); say(T.hinted); sfx.hint(); }
+  else if (e.type === "hint") { painter.hint(e.tiles); say(T.hinted(e.tiles.map(t => t.ch).join("").toUpperCase()), 5); sfx.hint(); }
   else if (e.type === "shuffle") { say(T.shuffled); sfx.shuffle(); }
   else if (e.type === "plow") { painter.burst(e.cells, 1.6); sfx.plow(); }
   else if (e.type === "stage") {
@@ -269,17 +269,26 @@ $("showMedals").addEventListener("click", () => {
 });
 
 /* Input: drag across letters, or tap them one by one and tap the last one again to send. */
-let dragging = false, moved = false, tapSend = false;
+let dragging = false, moved = false, tapSend = false, aiming = false, again = false, pressed = 0, from: readonly [number, number] = [0, 0];
 const at = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
 canvas.addEventListener("pointerdown", e => {
-  if (!game || paused || dragging) return;
+  if (!game || paused || dragging || aiming) return;
   e.preventDefault(); wake();
+  if (armed === "bomb") {
+    // A quick tap leaves the border on the board, and a tap inside it sets the bomb off.
+    // Holding aims directly: move the finger, let go to set it off.
+    canvas.setPointerCapture(e.pointerId);
+    aiming = true; moved = false; from = at(e); pressed = performance.now();
+    const spot = painter.square(...from), a = painter.aim && game.blastArea(painter.aim.col, painter.aim.row);
+    again = !!a && !!spot && spot.col >= a.col && spot.col < a.col + a.side && spot.row >= a.row && spot.row < a.row + a.side;
+    if (!again) painter.aim = spot;
+    return;
+  }
   const t = painter.pick(game, ...at(e), false);
   if (!t) { if (armed) arm(null); game.path = []; return; }
-  if (armed === "bomb") { game.bomb(t); arm(null); return; }
   if (armed === "swap") { swapping = t; arm(null); $("lettersTitle").textContent = T.swapFor(t.ch.toUpperCase()); show("letters"); return; }
   canvas.setPointerCapture(e.pointerId);
-  dragging = true; moved = false;
+  dragging = true; moved = false; from = at(e);
   const last = game.path[game.path.length - 1];
   tapSend = last === t;
   if (tapSend) return;
@@ -287,23 +296,44 @@ canvas.addEventListener("pointerdown", e => {
   game.touch(t); sfx.pick(game.path.length);
 });
 canvas.addEventListener("pointermove", e => {
+  if (aiming) {
+    const p = at(e);
+    if (Math.hypot(p[0] - from[0], p[1] - from[1]) > painter.size * 0.35) moved = true; // a tap is never perfectly still
+    if (moved) painter.aim = painter.square(...p);
+    return;
+  }
   if (!dragging || !game || paused) return;
   const n = game.path.length, list = e.getCoalescedEvents?.() ?? [];
   for (const m of list.length ? list : [e]) {
-    const t = painter.pick(game, ...at(m), true);
-    if (t && t !== game.path[game.path.length - 1]) game.touch(t);
+    // A quick finger reports points far apart, so check the whole line between them.
+    const to = at(m), steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (painter.size * 0.15)));
+    for (let i = 1; i <= steps; i++) {
+      const t = painter.pick(game, from[0] + (to[0] - from[0]) * i / steps, from[1] + (to[1] - from[1]) * i / steps, true);
+      if (t && t !== game.path[game.path.length - 1]) game.touch(t);
+    }
+    from = to;
   }
   if (game.path.length !== n) { moved = true; sfx.pick(game.path.length); }
 });
-function release() { if (!dragging) return; dragging = false; if (game && !paused && (moved || tapSend)) game.submit(); }
+function release() {
+  if (aiming) {
+    const a = painter.aim, tap = performance.now() - pressed < 300;
+    aiming = false;
+    if (!game || paused || !a || armed !== "bomb") { painter.aim = null; return; }
+    if (tap && !(again && !moved)) { sfx.pick(1); return; } // the border stays for the next tap
+    if (game.bomb(a.col, a.row)) arm(null); else { painter.aim = null; say(T.bombEmpty); }
+    return; // let go outside the board: nothing happens, and the bomb can be aimed again
+  }
+  if (!dragging) return; dragging = false; if (game && !paused && (moved || tapSend)) game.submit(); }
 canvas.addEventListener("pointerup", release);
-canvas.addEventListener("pointercancel", () => { dragging = false; if (game) game.path = []; });
+canvas.addEventListener("pointercancel", () => { dragging = aiming = false; painter.aim = null; if (game) game.path = []; });
 for (const t of ["touchstart", "touchmove"]) canvas.addEventListener(t, e => e.preventDefault(), { passive: false });
 
 for (const p of Object.keys(PRICE) as Power[]) $(p).addEventListener("click", () => {
   if (!game || paused) return;
   if (!game.perks.tools.includes(p)) { const a = ACHIEVEMENTS.find(a => a.tool === p)!; say(T.locked(T.medals[a.id][1], progress[a.count], a.goal), 2.4); return; }
   if (!game.can(p)) { say(p === "freeze" && game.frozen > 0 ? T.alreadyFrozen : T.costs(game.price(p), game.coins)); return; }
+  if (p === "hint") { if (!game.hint()) say(T.noHint); return; }
   if (p !== "bomb" && p !== "swap") { game[p](); return; }
   arm(armed === p ? null : p);
 });
@@ -335,7 +365,7 @@ for (const b of document.querySelectorAll(".home")) b.addEventListener("click", 
 $("again").addEventListener("click", () => { wake(); play(); });
 $("restart").addEventListener("click", () => { if (game) bank(game.save()); play(); });
 $("resume").addEventListener("click", () => { wake(); show(null); });
-const pause = () => { if (game && !paused) { dragging = false; game.path = []; arm(null); show("pause"); saveRound(); } };
+const pause = () => { if (game && !paused) { dragging = aiming = false; game.path = []; arm(null); show("pause"); saveRound(); } };
 $("stop").addEventListener("click", pause);
 addEventListener("pagehide", saveRound);
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); else if (!game) showStreak(); });
@@ -360,14 +390,14 @@ function hud(dt: number) {
   if (!g) return;
   set("score", T.n(g.score)); set("found", `${g.found}/${g.rules.goal}`); set("best", T.record(Math.max(record, g.score))); set("coins", String(g.coins)); set("stage", String(g.stage));
   messageLeft -= dt;
-  const line = $("line"), word = g.word.toUpperCase();
-  line.className = word ? (g.valid ? "good" : "typing") : "";
+  const line = $("line"), word = g.word.toUpperCase(), help = armed || paused ? null : g.advice();
+  line.className = word ? (g.valid ? "good" : "typing") : help && messageLeft <= 0 ? "help" : "";
   set("line", word ? (g.valid ? `${word}  ${T.n(wordValue(g.word, g.dict.abc) * 10)}` : word)
-    : armed === "bomb" ? T.aimBomb : armed === "swap" ? T.aimSwap
-    : messageLeft > 0 ? message : g.combo > 0 && g.comboLeft > 0 ? T.hurry : T.idle);
+    : messageLeft > 0 && message === T.bombEmpty ? message : armed === "bomb" ? (aiming ? T.aimHold : painter.aim ? T.aimAgain : T.aimBomb) : armed === "swap" ? T.aimSwap
+    : messageLeft > 0 ? message : help ? T.rescue(T.static[help]) : g.combo > 0 && g.comboLeft > 0 ? T.hurry : T.idle);
   $("combo").style.width = `${Math.max(0, g.comboLeft / 7 * 100)}%`;
   for (const p of Object.keys(PRICE) as Power[]) {
-    const b = $(p); b.classList.toggle("off", !g.can(p)); b.classList.toggle("armed", armed === p); b.classList.toggle("locked", !g.perks.tools.includes(p));
+    const b = $(p); b.classList.toggle("off", !g.can(p)); b.classList.toggle("armed", armed === p); b.classList.toggle("help", help === p); b.classList.toggle("locked", !g.perks.tools.includes(p));
     const cost = String(g.price(p)), tag = b.querySelector("small")!; if (tag.textContent !== cost) tag.textContent = cost;
   }
 }
@@ -378,7 +408,7 @@ fit.observe(box);
 let before = performance.now(), sinceSave = 0, sinceBeat = 0;
 /** A heartbeat while any pile is within two letters of the top, faster at the very edge. */
 function heartbeat(g: Game, dt: number) {
-  const room = ROWS - Math.max(...g.cols.map(c => c.length));
+  const room = g.room;
   if (g.over || room > 2) { sinceBeat = 1; return; }
   if ((sinceBeat += dt) < (room > 1 ? 1.1 : 0.7)) return;
   sinceBeat = 0; sfx.heart(room > 1 ? 0 : 1);

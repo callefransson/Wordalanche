@@ -143,12 +143,23 @@ export class Game {
     if (!this.can("freeze")) return;
     this.pay("freeze"); this.frozen = FREEZE_TIME + this.perks.freeze; this.emit({ type: "freeze", seconds: this.frozen });
   }
-  /** Points out a word, a longer one if it can. */
-  hint() {
-    if (!this.can("hint")) return;
-    const board = this.letters(), word = [5, 4, 3].map(n => this.dict.find(board, n)).find(Boolean);
-    if (!word) return;
+  /** Rows left above the tallest pile. */
+  get room() { return ROWS - Math.max(...this.cols.map(c => c.length)); }
+  /** Points out a word that is easy to follow, in the order to drag it. Costs nothing if there is none. */
+  hint(): boolean {
+    if (!this.can("hint")) return false;
+    const tall = this.room <= 2 ? this.cols.findIndex(c => c.length === ROWS - this.room) : -1;
+    const word = this.dict.suggest(this.letters(), tall);
+    if (!word) return false;
     this.pay("hint"); this.emit({ type: "hint", tiles: word.map(([x, y]) => this.cols[x][y]) });
+    return true;
+  }
+  /** The tool that helps most when a pile is close to the top, among those the player can afford. */
+  advice(): Power | null {
+    if (this.over || this.frozen > 0 || this.room > 2) return null;
+    const tall = this.cols.map((c, x) => c.length >= ROWS - 3 ? x : -1).filter(x => x >= 0);
+    const near = tall[tall.length - 1] - tall[0] < 3; // one bomb reaches them all
+    return (near ? ["bomb", "plow", "freeze", "hint"] as const : ["plow", "bomb", "freeze", "hint"] as const).find(p => this.can(p)) ?? null;
   }
   /** Deals the same letters again in new places, with at least one word to find. */
   shuffle() {
@@ -167,13 +178,22 @@ export class Game {
     if (!this.can("plow") || !hit.length) return;
     this.pay("plow"); this.emit({ type: "plow", cells: this.remove(hit) });
   }
-  bomb(t: Tile) {
-    const p = this.where(t);
-    if (!p || !this.can("bomb")) return;
+  /** The squares a bomb clears when aimed here. Near an edge it moves inwards, so it is always full size. */
+  blastArea(col: number, row: number) {
+    const size = 1 + this.perks.blast, fit = (v: number, n: number) => Math.max(size, Math.min(n - 1 - size, v));
+    return { col: fit(col, COLS) - size, row: fit(row, ROWS) - size, side: size * 2 + 1 };
+  }
+  inBlast(col: number, row: number): Tile[] {
+    const a = this.blastArea(col, row);
+    return this.cols.slice(a.col, a.col + a.side).flatMap(c => c.slice(a.row, a.row + a.side));
+  }
+  /** Any square can be aimed at, also an empty one between two piles. Costs nothing if it would hit nothing. */
+  bomb(col: number, row: number): boolean {
+    const hit = this.inBlast(col, row);
+    if (!hit.length || !this.can("bomb")) return false;
     this.pay("bomb");
-    const size = 1 + this.perks.blast;
-    const hit = this.cols.flatMap((c, x) => c.filter((_, y) => Math.abs(x - p[0]) <= size && Math.abs(y - p[1]) <= size));
-    this.emit({ type: "blast", cells: this.remove(hit), col: p[0], row: p[1] });
+    this.emit({ type: "blast", cells: this.remove(hit), col, row });
+    return true;
   }
   swap(t: Tile, ch: string) {
     if (!this.where(t) || t.ch === ch || !this.can("swap")) return;

@@ -46,7 +46,10 @@ export class Painter {
   private notes: Note[] = [];
   private wrong = new Map<Tile, number>();
   private hinted: Tile[] = [];
-  private hintLeft = 0;
+  private hintWord = "";
+  private hintTime = 0;
+  /** Where the bomb is aimed while the finger is down. */
+  aim: { col: number; row: number } | null = null;
   private shake = 0;
   private time = 0;
   private back = document.createElement("canvas");
@@ -111,7 +114,16 @@ export class Painter {
     const w = this.size * COLS, size = this.size * (big ? 0.72 : 0.5), half = text.length * size * 0.3;
     this.notes.push({ x: Math.min(w - half, Math.max(half, at.reduce((s, p) => s + p[0], 0) / at.length)), y: Math.max(size * 2, at.reduce((s, p) => s + p[1], 0) / at.length), text, life: 1.3, size });
   }
-  hint(tiles: Tile[]) { this.hinted = tiles; this.hintLeft = 4; }
+  /** Square under a point of the canvas, or null outside it. */
+  square(px: number, py: number): { col: number; row: number } | null {
+    const col = Math.floor(px / this.size), row = ROWS - 1 - Math.floor(py / this.size);
+    return col >= 0 && col < COLS && row >= 0 && row < ROWS ? { col, row } : null;
+  }
+  /** Shows a word with arrows until it is found, can no longer be made, or 15 seconds have passed. */
+  hint(tiles: Tile[]) { this.hinted = tiles; this.hintWord = tiles.map(t => t.ch).join(""); this.hintTime = 0; }
+  private hintHolds(game: Game) {
+    return this.hinted.length > 0 && this.hintTime < 15 && this.hinted.every((t, i) => game.where(t) && (!i || game.near(this.hinted[i - 1], t))) && this.hinted.map(t => t.ch).join("") === this.hintWord;
+  }
   reject(tiles: Tile[]) { for (const t of tiles) this.wrong.set(t, 0.35); }
 
   frame(game: Game, dt: number, aiming: boolean) {
@@ -128,11 +140,14 @@ export class Painter {
       g.fillStyle = `rgba(214,69,47,${0.22 + (calm.matches ? 0 : Math.sin(this.time * 6) * 0.1)})`;
       g.fillRect(x * s, 0, s, h);
     });
-    this.hintLeft -= dt;
-    const glow = new Set(this.hintLeft > 0 ? this.hinted : []);
+    this.hintTime += dt;
+    if (!this.hintHolds(game)) this.hinted = [];
+    const glow = new Set(this.hinted), doomed = new Set(this.aim ? game.inBlast(this.aim.col, this.aim.row) : []);
     for (const f of game.falling) this.tile(f.tile, f.col, 0, game.frozen > 0);
     const chosen = new Set(game.path), ok = game.valid;
-    game.cols.forEach((c, x) => c.forEach(t => this.tile(t, x, chosen.has(t) ? (ok ? 2 : 1) : 0, false, aiming || glow.has(t))));
+    game.cols.forEach((c, x) => c.forEach(t => this.tile(t, x, chosen.has(t) ? (ok ? 2 : 1) : 0, false, doomed.has(t) ? "blast" : glow.has(t) ? "hint" : aiming && !this.aim ? "aim" : "")));
+    if (this.hinted.length && !game.path.length) this.arrows(game);
+    if (this.aim) this.target(game, this.aim);
 
     if (game.path.length > 1) {
       g.strokeStyle = ok ? "rgba(20,120,84,.6)" : "rgba(23,50,74,.4)"; g.lineWidth = s * 0.13; g.lineCap = g.lineJoin = "round";
@@ -176,7 +191,38 @@ export class Painter {
     g.restore();
   }
 
-  private tile(t: Tile, col: number, mark: 0 | 1 | 2, icy: boolean, aim = false) {
+  /** Arrows from letter to letter, a ring where to start, and a dot that shows the movement. */
+  private arrows(game: Game) {
+    const g = this.g, s = this.size, at = this.hinted.map(t => [(game.where(t)![0] + 0.5) * s, (ROWS - 0.5 - t.y) * s]);
+    g.lineCap = g.lineJoin = "round";
+    for (let i = 1; i < at.length; i++) {
+      const [a, b] = [at[i - 1], at[i]], turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      g.save(); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); g.rotate(turn);
+      const arrow = () => { g.beginPath(); g.moveTo(-s * 0.17, 0); g.lineTo(s * 0.15, 0); g.moveTo(s * 0.02, -s * 0.13); g.lineTo(s * 0.15, 0); g.lineTo(s * 0.02, s * 0.13); g.stroke(); };
+      g.strokeStyle = "#fff6e6"; g.lineWidth = s * 0.17; arrow();
+      g.strokeStyle = "#1f7a4c"; g.lineWidth = s * 0.085; arrow();
+      g.restore();
+    }
+    const pulse = calm.matches ? 0 : Math.sin(this.time * 7) * s * 0.03;
+    g.strokeStyle = "#fff6e6"; g.lineWidth = s * 0.13; g.beginPath(); g.arc(at[0][0], at[0][1], s * 0.42 + pulse, 0, 7); g.stroke();
+    g.strokeStyle = "#1f7a4c"; g.lineWidth = s * 0.07; g.stroke();
+    if (calm.matches) return;
+    const p = Math.min(at.length - 1, (this.hintTime * 2.6) % (at.length + 0.8)), i = Math.min(at.length - 2, Math.floor(p)), f = p - i;
+    g.fillStyle = "rgba(31,122,76,.5)"; g.strokeStyle = "#fff6e6"; g.lineWidth = s * 0.05;
+    g.beginPath(); g.arc(at[i][0] + (at[i + 1][0] - at[i][0]) * f, at[i][1] + (at[i + 1][1] - at[i][1]) * f, s * 0.2, 0, 7); g.fill(); g.stroke();
+  }
+
+  /** The border around everything the bomb will clear. */
+  private target(game: Game, aim: { col: number; row: number }) {
+    const g = this.g, s = this.size, a = game.blastArea(aim.col, aim.row), x = a.col * s, y = (ROWS - a.row - a.side) * s, w = a.side * s;
+    g.save();
+    g.fillStyle = "rgba(214,69,47,.2)"; g.fillRect(x, y, w, w);
+    g.lineWidth = s * 0.13; g.strokeStyle = "#fff6e6"; g.beginPath(); g.roundRect(x + s * 0.06, y + s * 0.06, w - s * 0.12, w - s * 0.12, s * 0.2); g.stroke();
+    g.lineWidth = s * 0.075; g.strokeStyle = "#d6452f"; g.setLineDash([s * 0.28, s * 0.2]); g.lineDashOffset = calm.matches ? 0 : -this.time * s * 0.7; g.stroke();
+    g.restore();
+  }
+
+  private tile(t: Tile, col: number, mark: 0 | 1 | 2, icy: boolean, aim: "" | "aim" | "hint" | "blast" = "") {
     const g = this.g, s = this.size, bad = this.wrong.get(t);
     let x = col * s, y = (ROWS - 1 - t.y) * s;
     if (bad && !calm.matches) x += Math.sin(bad * 60) * s * 0.06;
@@ -184,12 +230,13 @@ export class Painter {
     if (icy) [face, side, ink] = ["#d5eef9", "#86b5c9", "#17324a"];
     if (mark === 1) [face, side, ink] = ["#ffffff", "#9fb9c6", "#17324a"];
     if (mark === 2) [face, side, ink] = ["#8fdcae", "#2f8a5b", "#0d3a26"];
+    if (aim === "blast") [face, side, ink] = ["#f2a191", "#a33a28", INK];
     if (bad) [face, side, ink] = ["#f2a191", "#a33a28", INK];
     const m = s * 0.045, d = s * 0.09, r = s * 0.17, sink = mark ? d * 0.6 : 0;
     g.fillStyle = side; this.round(x + m, y + m + sink, s - 2 * m, s - 2 * m - sink, r);
     g.fillStyle = face; this.round(x + m, y + m + sink, s - 2 * m, s - 2 * m - d, r);
     g.fillStyle = "rgba(255,255,255,.35)"; this.round(x + m + r * 0.7, y + m * 1.8 + sink, s - 2 * m - r * 1.4, s * 0.045, s * 0.02);
-    if (aim) { g.strokeStyle = this.hintLeft > 0 ? "#2f8a5b" : "#fff6e6"; g.lineWidth = this.hintLeft > 0 ? s * 0.09 : 2; g.beginPath(); g.roundRect(x + m, y + m, s - 2 * m, s - 2 * m, r); g.stroke(); }
+    if (aim === "aim" || aim === "hint") { g.strokeStyle = aim === "hint" ? "#2f8a5b" : "#fff6e6"; g.lineWidth = aim === "hint" ? s * 0.07 : 2; g.beginPath(); g.roundRect(x + m, y + m, s - 2 * m, s - 2 * m, r); g.stroke(); }
     g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "alphabetic";
     g.font = `700 ${s * 0.56}px "Baloo 2", system-ui, sans-serif`;
     g.fillText(t.ch.toUpperCase(), x + s * 0.47, y + s * 0.67 + sink);
