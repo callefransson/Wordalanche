@@ -1,4 +1,4 @@
-import { COLS, Game, GameEvent, PRICE, Power, ROWS, Saved, Tile } from "./game.js";
+import { COLS, COOLDOWN, Game, GameEvent, PRICE, Power, ROWS, Saved, Tile } from "./game.js";
 import { Painter, scenery } from "./draw.js";
 import { stage } from "./stages.js";
 import { ACHIEVEMENTS, Progress, START, award, perks } from "./achievements.js";
@@ -101,7 +101,7 @@ function onEvent(e: GameEvent) {
     }
     painter.burst(e.cells);
     if (e.points) painter.note(e.cells, "+" + T.n(e.points), e.points >= 300);
-    say(e.points ? T.scored(e.word.toUpperCase(), e.points, e.combo) : T.clears(e.word.toUpperCase()));
+    say(e.points ? T.scored(e.word.toUpperCase(), e.points, e.combo) + (e.coins ? "" : T.noCoins) : T.clears(e.word.toUpperCase()));
     if (e.points) sfx.word(e.word.length, e.combo); else sfx.clear();
     navigator.vibrate?.(20);
   } else if (e.type === "wrong") {
@@ -332,7 +332,7 @@ for (const t of ["touchstart", "touchmove"]) canvas.addEventListener(t, e => e.p
 for (const p of Object.keys(PRICE) as Power[]) $(p).addEventListener("click", () => {
   if (!game || paused) return;
   if (!game.perks.tools.includes(p)) { const a = ACHIEVEMENTS.find(a => a.tool === p)!; say(T.locked(T.medals[a.id][1], progress[a.count], a.goal), 2.4); return; }
-  if (!game.can(p)) { say(p === "freeze" && game.frozen > 0 ? T.alreadyFrozen : T.costs(game.price(p), game.coins)); return; }
+  if (!game.can(p)) { say(p === "freeze" && game.frozen > 0 ? T.alreadyFrozen : game.cooling[p] ? T.cooling(T.static[p], Math.ceil(game.cooling[p]!)) : T.costs(game.price(p), game.coins)); return; }
   if (p === "hint") { if (!game.hint()) say(T.noHint); return; }
   if (p !== "bomb" && p !== "swap") { game[p](); return; }
   arm(armed === p ? null : p);
@@ -398,7 +398,10 @@ function hud(dt: number) {
   $("combo").style.width = `${Math.max(0, g.comboLeft / 7 * 100)}%`;
   for (const p of Object.keys(PRICE) as Power[]) {
     const b = $(p); b.classList.toggle("off", !g.can(p)); b.classList.toggle("armed", armed === p); b.classList.toggle("help", help === p); b.classList.toggle("locked", !g.perks.tools.includes(p));
-    const cost = String(g.price(p)), tag = b.querySelector("small")!; if (tag.textContent !== cost) tag.textContent = cost;
+    const wait = g.cooling[p] ?? 0;
+    b.classList.toggle("cool", wait > 0); b.classList.toggle("dear", (g.uses[p] ?? 0) > 0 && !wait);
+    if (wait) b.style.setProperty("--ready", `${(1 - wait / COOLDOWN) * 100}%`);
+    const cost = wait ? `${Math.ceil(wait)} s` : String(g.price(p)), tag = b.querySelector("small")!; if (tag.textContent !== cost) tag.textContent = cost;
   }
 }
 const box = $("window");

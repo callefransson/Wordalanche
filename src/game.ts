@@ -15,13 +15,17 @@ export type GameEvent =
   | { type: "wrong"; word: string; tiles: Tile[] }
   | { type: "blast"; cells: Cell[]; col: number; row: number }
   | { type: "plow"; cells: Cell[] } | { type: "shuffle" } | { type: "hint"; tiles: Tile[] } | { type: "land" } | { type: "freeze"; seconds: number } | { type: "stage"; stage: number; bonus: number } | { type: "over" };
+export type Uses = Partial<Record<Power, number>>;
 export interface Cell { col: number; row: number; ch: string }
 export interface Saved {
   cols: string[][]; score: number; coins: number; words: number; best: string; bestPts: number;
   stage?: number; found?: number; time?: number; tools?: number; log?: [string, number, number][]; frozen?: number;
   falling?: { ch: string; col: number; y: number }[];
+  uses?: Uses; cooling?: Uses; hinted?: [number, number][];
 }
 
+/** Seconds before the same tool can be used again, and how much dearer each use makes it until the next stage. */
+export const COOLDOWN = 10, PRICE_STEP = 0.5;
 const COMBO_TIME = 7, FREEZE_TIME = 10, STAGE_BONUS = 15;
 
 /** All rules live here, with no drawing, so the game can be tested without a screen. */
@@ -35,6 +39,10 @@ export class Game {
   stage = 1; found = 0;
   /** Seconds played, tools used, and every scoring word with its combo and time (for the leaderboard). */
   time = 0; tools = 0; log: [string, number, number][] | null = [];
+  /** Times each tool was used in this stage, and seconds until it can be used again. */
+  uses: Uses = {}; cooling: Uses = {};
+  /** The letters of the last hint. Words made from them earn no coins, or hints would pay for themselves. */
+  private hinted: Tile[] = [];
   private queue: { ch: string; col: number }[] = [];
   private wait = 1.5;
   private ids = 0;
@@ -48,6 +56,8 @@ export class Game {
       this.stage = saved.stage ?? 1; this.found = saved.found ?? 0; this.frozen = saved.frozen ?? 0;
       this.time = saved.time ?? 0; this.tools = saved.tools ?? 1;
       this.log = saved.log ?? (saved.score ? null : []); // rounds from before the leaderboard have no log
+      this.uses = saved.uses ?? {}; this.cooling = saved.cooling ?? {};
+      this.hinted = (saved.hinted ?? []).flatMap(([x, y]) => this.cols[x]?.[y] ?? []);
       this.falling = (saved.falling ?? []).map(f => ({ tile: this.make(f.ch, f.y), col: f.col }));
       return;
     }
@@ -60,7 +70,7 @@ export class Game {
   }
 
   save(): Saved {
-    return { cols: this.letters(), score: this.score, coins: this.coins, words: this.words, best: this.bestWord, bestPts: this.bestPoints, stage: this.stage, found: this.found, frozen: this.frozen, time: this.time, tools: this.tools, log: this.log ?? undefined,
+    return { cols: this.letters(), score: this.score, coins: this.coins, words: this.words, best: this.bestWord, bestPts: this.bestPoints, stage: this.stage, found: this.found, frozen: this.frozen, time: this.time, tools: this.tools, log: this.log ?? undefined, uses: this.uses, cooling: this.cooling, hinted: this.hinted.flatMap(t => { const p = this.where(t); return p ? [p] : []; }),
       falling: this.falling.map(f => ({ ch: f.tile.ch, col: f.col, y: f.tile.y })) };
   }
   get rules() { return stage(this.stage); }
@@ -71,6 +81,7 @@ export class Game {
   tick(dt: number) {
     if (this.over) return;
     this.time += dt;
+    for (const p of Object.keys(this.cooling) as Power[]) if ((this.cooling[p]! -= dt) <= 0) delete this.cooling[p];
     for (const c of this.cols) c.forEach((t, i) => {
       if (t.y > i) { t.v += 45 * dt; t.y = Math.max(i, t.y - t.v * dt); }
       if (t.y <= i) { t.y = i; t.v = 0; }
@@ -125,20 +136,29 @@ export class Game {
     this.comboLeft = COMBO_TIME;
     const points = wordScore(word, this.combo, this.dict.abc);
     this.log?.push([word, this.combo, Math.round(this.time * 10)]);
-    const coins = Math.max(2, Math.round(base / 2));
+    const coins = this.fromHint(tiles) ? 0 : Math.max(2, Math.round(base / 2));
     this.score += points; this.coins += coins; this.words++;
     if (points > this.bestPoints) { this.bestPoints = points; this.bestWord = word; }
     this.emit({ type: "word", word, points, coins, combo: this.combo, cells: this.remove(tiles) });
     if (++this.found < this.rules.goal) return;
-    this.stage++; this.found = 0; this.queue = [];
+    this.stage++; this.found = 0; this.queue = []; this.uses = {};
     const bonus = STAGE_BONUS + this.perks.bonus;
     this.coins += bonus; this.wait = 3; // a short breather
     this.emit({ type: "stage", stage: this.stage, bonus });
   }
 
-  price(p: Power) { return this.tools < this.perks.free ? 0 : PRICE[p] - this.perks.discount; }
-  private pay(p: Power) { this.coins -= this.price(p); this.tools++; }
-  can(p: Power) { return !this.over && this.perks.tools.includes(p) && this.coins >= this.price(p) && !(p === "freeze" && this.frozen > 0); }
+  /** Each use makes a tool dearer until the next stage. */
+  price(p: Power) { return this.tools < this.perks.free ? 0 : Math.round((PRICE[p] - this.perks.discount) * (1 + PRICE_STEP * (this.uses[p] ?? 0))); }
+  private pay(p: Power) {
+    const cost = this.price(p);
+    this.coins -= cost; this.tools++; this.cooling[p] = COOLDOWN;
+    if (cost) this.uses[p] = (this.uses[p] ?? 0) + 1;
+  }
+  /** True when a word is the hinted one, a part of it, or the same with more letters. */
+  private fromHint(tiles: Tile[]) {
+    return this.hinted.length > 0 && (tiles.every(t => this.hinted.includes(t)) || this.hinted.every(t => tiles.includes(t)));
+  }
+  can(p: Power) { return !this.over && this.perks.tools.includes(p) && this.coins >= this.price(p) && !this.cooling[p] && !(p === "freeze" && this.frozen > 0); }
   freeze() {
     if (!this.can("freeze")) return;
     this.pay("freeze"); this.frozen = FREEZE_TIME + this.perks.freeze; this.emit({ type: "freeze", seconds: this.frozen });
@@ -151,7 +171,7 @@ export class Game {
     const tall = this.room <= 2 ? this.cols.findIndex(c => c.length === ROWS - this.room) : -1;
     const word = this.dict.suggest(this.letters(), tall);
     if (!word) return false;
-    this.pay("hint"); this.emit({ type: "hint", tiles: word.map(([x, y]) => this.cols[x][y]) });
+    this.pay("hint"); this.hinted = word.map(([x, y]) => this.cols[x][y]); this.emit({ type: "hint", tiles: this.hinted });
     return true;
   }
   /** The tool that helps most when a pile is close to the top, among those the player can afford. */
@@ -164,7 +184,7 @@ export class Game {
   /** Deals the same letters again in new places, with at least one word to find. */
   shuffle() {
     if (!this.can("shuffle")) return;
-    this.pay("shuffle"); this.path = []; this.queue = [];
+    this.pay("shuffle"); this.hinted = []; this.path = []; this.queue = [];
     const tiles = this.cols.flat();
     for (let tries = 0; tries < 20; tries++) {
       for (let i = tiles.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [tiles[i].ch, tiles[j].ch] = [tiles[j].ch, tiles[i].ch]; }
@@ -204,6 +224,7 @@ export class Game {
     const cells = tiles.map(t => { const [col, row] = this.where(t)!; return { col, row, ch: t.ch }; });
     const gone = new Set(tiles);
     this.cols = this.cols.map(c => c.filter(t => !gone.has(t)));
+    if (this.hinted.some(t => gone.has(t))) this.hinted = [];
     this.path = [];
     return cells;
   }

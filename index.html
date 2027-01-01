@@ -36,6 +36,7 @@ header p{margin:0;font-size:13px;line-height:1.1;text-align:right}header b{displ
 #powers svg{width:25px;height:25px}#powers small{font-size:13px;font-weight:500}
 @media(max-width:374px){#app{padding-inline:8px}#powers{gap:4px}#powers button,#purse{font-size:12px;letter-spacing:-.2px}header{gap:7px}header h1{font-size:15px}header p{font-size:12px}header b{font-size:17px}}
 #powers .off{background:#c9a99a;box-shadow:0 4px 0 #9c776a}#powers .armed{background:var(--sun);box-shadow:0 1px 0 #b57a12;transform:translateY(3px)}
+#powers .dear small{color:#b3261e;font-weight:800}#powers .cool{background:linear-gradient(to top,var(--white) var(--ready,0%),#c9a99a var(--ready,0%))}
 #line.help{background:#d6452f}
 #powers .help{background:var(--sun);animation:help .8s ease-in-out infinite;box-shadow:0 4px 0 #b57a12,0 0 0 3px var(--white)}
 @keyframes help{50%{transform:translateY(-6px) scale(1.07);box-shadow:0 10px 0 #b57a12,0 0 0 4px var(--white),0 0 22px 6px rgba(255,214,110,.75)}}
@@ -131,7 +132,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 18px;text
       <ul>
         <li><svg class="ic" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="12" width="13" height="13" rx="3" fill="#8fdcae"/><rect x="14" y="2" width="12" height="12" rx="3" fill="#8fdcae"/><path d="M8 19L20 8" stroke="#2f8a5b" stroke-width="3" stroke-linecap="round"/></svg><span data-t="how1">Dra fingret över bokstäver som ligger intill varandra, även snett.</span></li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg><span data-t="how2">Ord på minst tre bokstäver ger poäng. Långa ord och ovanliga bokstäver ger mest.</span></li>
-        <li><svg class="ic" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.500" fill="#b57a12"/><circle cx="14" cy="13" r="10.500" fill="#f3b93a"/><circle cx="14" cy="13" r="6.500" fill="none" stroke="#b57a12" stroke-width="2"/></svg><span data-t="how3">Orden ger mynt till verktyg. Utmärkelser låser upp fler.</span></li>
+        <li><svg class="ic" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.500" fill="#b57a12"/><circle cx="14" cy="13" r="10.500" fill="#f3b93a"/><circle cx="14" cy="13" r="6.500" fill="none" stroke="#b57a12" stroke-width="2"/></svg><span data-t="how3">Orden ger mynt till verktyg. Varje gång du använder ett blir det dyrare, tills nästa etapp.</span></li>
         <li><svg class="ic" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 25h22" stroke="#2a1a12" stroke-width="2.600" stroke-linecap="round"/><path d="M4 17h6v6H4zM11 10h6v13h-6z" fill="#4f9fc4"/><path d="M18 3h6v20h-6z" fill="#d6452f"/></svg><span data-t="how4">Varje etapp går snabbare och blir svårare. Når en stapel toppen är spelet slut.</span></li>
       </ul>
       <button class="go back" data-t="back">Tillbaka</button></section>
