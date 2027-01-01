@@ -19,7 +19,7 @@ export const sv = {
   sound: { on: "Ljud: på", always: "Ljud: alltid", off: "Ljud: av" },
   scenes: ["Skymning", "Norrsken", "Midnatt", "Gryning", "Vinterdag", "Solnedgång", "Storm", "Eldnatt"],
   stage: (s: number) => `Etapp ${s}`, coins: (c: number) => `+${c} mynt`,
-  idle: "Dra över bokstäver som bildar ord", hurry: "Hitta nästa ord snabbt för kombo", aimBomb: "Håll och sikta, släpp för att spränga", bombEmpty: "Där finns inget att spränga", aimSwap: "Tryck på bokstaven du vill byta",
+  idle: "Dra över bokstäver som bildar ord", hurry: "Hitta nästa ord snabbt för kombo", aimBomb: "Tryck eller håll för att sikta", aimHold: "Släpp för att spränga", aimAgain: "Tryck igen för att spränga", bombEmpty: "Där finns inget att spränga", aimSwap: "Tryck på bokstaven du vill byta",
   clears: (w: string) => `${w} rensar, men ger inga poäng`, scored: (w: string, p: number, combo: number) => `${w} +${n(p)}${combo > 1 ? `, kombo ${combo}` : ""}`, unknown: (w: string) => `${w} finns inte i ordlistan`,
   frozen: (s: number) => `Fryst i ${s} sekunder`, hinted: (w: string) => `Följ pilarna: ${w}`, noHint: "Hittar inget ord just nu", rescue: (tool: string) => `Nära toppen! Använd ${tool}`, shuffled: "Bokstäverna är omkastade",
   locked: (task: string, now: number, goal: number) => `Lås upp: ${task.toLowerCase()} (${n(now)}/${n(goal)})`, alreadyFrozen: "Redan fryst", costs: (price: number, have: number) => `Kostar ${price} mynt, du har ${have}`,

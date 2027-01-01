@@ -20,7 +20,7 @@ export const en: Text = {
   sound: { on: "Sound: on", always: "Sound: always", off: "Sound: off" },
   scenes: ["Dusk", "Northern lights", "Midnight", "Dawn", "Winter day", "Sunset", "Storm", "Night of fire"],
   stage: s => `Stage ${s}`, coins: c => `+${c} coins`,
-  idle: "Drag across letters to spell a word", hurry: "Find the next word fast for a combo", aimBomb: "Hold to aim, let go to blow it up", bombEmpty: "There is nothing to blow up there", aimSwap: "Tap the letter you want to swap",
+  idle: "Drag across letters to spell a word", hurry: "Find the next word fast for a combo", aimBomb: "Tap or hold to aim", aimHold: "Let go to blow it up", aimAgain: "Tap again to blow it up", bombEmpty: "There is nothing to blow up there", aimSwap: "Tap the letter you want to swap",
   clears: w => `${w} clears, but scores nothing`, scored: (w, p, combo) => `${w} +${n(p)}${combo > 1 ? `, combo ${combo}` : ""}`, unknown: w => `${w} is not in the word list`,
   frozen: s => `Frozen for ${s} seconds`, hinted: w => `Follow the arrows: ${w}`, noHint: "No word to be found right now", rescue: tool => `Almost full! Use ${tool}`, shuffled: "The letters are shuffled",
   locked: (task, now, goal) => `To unlock: ${task[0].toLowerCase()}${task.slice(1)} (${n(now)}/${n(goal)})`, alreadyFrozen: "Already frozen", costs: (price, have) => `Costs ${price} coins, you have ${have}`,

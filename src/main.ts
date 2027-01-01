@@ -269,14 +269,19 @@ $("showMedals").addEventListener("click", () => {
 });
 
 /* Input: drag across letters, or tap them one by one and tap the last one again to send. */
-let dragging = false, moved = false, tapSend = false, aiming = false, from: readonly [number, number] = [0, 0];
+let dragging = false, moved = false, tapSend = false, aiming = false, again = false, pressed = 0, from: readonly [number, number] = [0, 0];
 const at = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
 canvas.addEventListener("pointerdown", e => {
   if (!game || paused || dragging || aiming) return;
   e.preventDefault(); wake();
-  if (armed === "bomb") { // hold and move to aim, let go to set it off
+  if (armed === "bomb") {
+    // A quick tap leaves the border on the board, and a tap inside it sets the bomb off.
+    // Holding aims directly: move the finger, let go to set it off.
     canvas.setPointerCapture(e.pointerId);
-    aiming = true; painter.aim = painter.square(...at(e));
+    aiming = true; moved = false; from = at(e); pressed = performance.now();
+    const spot = painter.square(...from), a = painter.aim && game.blastArea(painter.aim.col, painter.aim.row);
+    again = !!a && !!spot && spot.col >= a.col && spot.col < a.col + a.side && spot.row >= a.row && spot.row < a.row + a.side;
+    if (!again) painter.aim = spot;
     return;
   }
   const t = painter.pick(game, ...at(e), false);
@@ -291,7 +296,12 @@ canvas.addEventListener("pointerdown", e => {
   game.touch(t); sfx.pick(game.path.length);
 });
 canvas.addEventListener("pointermove", e => {
-  if (aiming) { if (armed === "bomb") painter.aim = painter.square(...at(e)); return; }
+  if (aiming) {
+    const p = at(e);
+    if (Math.hypot(p[0] - from[0], p[1] - from[1]) > painter.size * 0.35) moved = true; // a tap is never perfectly still
+    if (moved) painter.aim = painter.square(...p);
+    return;
+  }
   if (!dragging || !game || paused) return;
   const n = game.path.length, list = e.getCoalescedEvents?.() ?? [];
   for (const m of list.length ? list : [e]) {
@@ -307,8 +317,11 @@ canvas.addEventListener("pointermove", e => {
 });
 function release() {
   if (aiming) {
-    const a = painter.aim; aiming = false; painter.aim = null;
-    if (game && !paused && a && armed === "bomb") { if (game.bomb(a.col, a.row)) arm(null); else say(T.bombEmpty); }
+    const a = painter.aim, tap = performance.now() - pressed < 300;
+    aiming = false;
+    if (!game || paused || !a || armed !== "bomb") { painter.aim = null; return; }
+    if (tap && !(again && !moved)) { sfx.pick(1); return; } // the border stays for the next tap
+    if (game.bomb(a.col, a.row)) arm(null); else { painter.aim = null; say(T.bombEmpty); }
     return; // let go outside the board: nothing happens, and the bomb can be aimed again
   }
   if (!dragging) return; dragging = false; if (game && !paused && (moved || tapSend)) game.submit(); }
@@ -380,7 +393,7 @@ function hud(dt: number) {
   const line = $("line"), word = g.word.toUpperCase(), help = armed || paused ? null : g.advice();
   line.className = word ? (g.valid ? "good" : "typing") : help && messageLeft <= 0 ? "help" : "";
   set("line", word ? (g.valid ? `${word}  ${T.n(wordValue(g.word, g.dict.abc) * 10)}` : word)
-    : armed === "bomb" ? T.aimBomb : armed === "swap" ? T.aimSwap
+    : messageLeft > 0 && message === T.bombEmpty ? message : armed === "bomb" ? (aiming ? T.aimHold : painter.aim ? T.aimAgain : T.aimBomb) : armed === "swap" ? T.aimSwap
     : messageLeft > 0 ? message : help ? T.rescue(T.static[help]) : g.combo > 0 && g.comboLeft > 0 ? T.hurry : T.idle);
   $("combo").style.width = `${Math.max(0, g.comboLeft / 7 * 100)}%`;
   for (const p of Object.keys(PRICE) as Power[]) {
