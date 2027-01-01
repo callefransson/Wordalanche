@@ -1,4 +1,4 @@
-import { Dictionary, LETTERS, VOWELS, randomLetter, wordScore, wordValue } from "./words.js";
+import { Dictionary, randomLetter, wordScore, wordValue } from "./words.js";
 import { stage } from "./stages.js";
 
 export const COLS = 7, ROWS = 9;
@@ -39,7 +39,7 @@ export class Game {
   private wait = 1.5;
   private ids = 0;
 
-  constructor(private dict: Dictionary, private emit: (e: GameEvent) => void = () => {},
+  constructor(public dict: Dictionary, private emit: (e: GameEvent) => void = () => {},
               private rnd: () => number = Math.random, saved?: Saved, public perks: Perks = NO_PERKS) {
     if (saved) {
       saved.cols.forEach((c, x) => c.forEach((ch, y) => this.cols[x].push(this.make(ch, y))));
@@ -120,10 +120,10 @@ export class Game {
       this.emit({ type: "word", word, points: 0, coins: 0, combo: 1, cells: this.remove(tiles) });
       return;
     }
-    const base = wordValue(word);
+    const base = wordValue(word, this.dict.abc);
     this.combo = this.comboLeft > 0 ? Math.min(5, this.combo + 1) : 1;
     this.comboLeft = COMBO_TIME;
-    const points = wordScore(word, this.combo);
+    const points = wordScore(word, this.combo, this.dict.abc);
     this.log?.push([word, this.combo, Math.round(this.time * 10)]);
     const coins = Math.max(2, Math.round(base / 2));
     this.score += points; this.coins += coins; this.words++;
@@ -192,8 +192,8 @@ export class Game {
   /** Keeps vowels at a level where words are easy to form. */
   private balanced(): string {
     const all = [...this.letters().flat(), ...this.falling.map(f => f.tile.ch)];
-    const share = all.length ? all.filter(c => VOWELS.includes(c)).length / all.length : 0.4;
-    return randomLetter(this.rnd, all.length > 5 ? (share < 0.35 ? "vowel" : share > 0.45 ? "consonant" : undefined) : undefined, this.rules.spice);
+    const share = all.length ? all.filter(c => this.dict.abc.vowels.includes(c)).length / all.length : 0.4;
+    return randomLetter(this.dict.abc, this.rnd, all.length > 5 ? (share < 0.35 ? "vowel" : share > 0.45 ? "consonant" : undefined) : undefined, this.rules.spice);
   }
 
   private gift(from: number, to: number) { return this.dict.pick(this.rnd, from, to, this.rules.known); }
@@ -226,11 +226,12 @@ export class Game {
 
   /** The board holds no well-known word: look for one letter that creates one. */
   private rescue(board: string[][], open: number[]): [number, string] | null {
+    const letters = this.dict.abc.letters;
     const cols = board.map((_, x) => x).filter(x => open[x] > 0).sort((a, b) => board[a].length - board[b].length);
     for (const x of cols) {
-      const start = Math.floor(this.rnd() * LETTERS.length);
-      for (let i = 0; i < LETTERS.length; i++) {
-        const ch = LETTERS[(start + i) % LETTERS.length];
+      const start = Math.floor(this.rnd() * letters.length);
+      for (let i = 0; i < letters.length; i++) {
+        const ch = letters[(start + i) % letters.length];
         const test = board.map((c, j) => j === x ? [...c, ch] : c);
         if (this.dict.find(test)) return [x, ch];
       }

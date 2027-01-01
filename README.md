@@ -2,7 +2,7 @@
 
 A falling-letters word game for the phone. Swipe to spell words and clear the pile before it reaches the top.
 
-Currently in Swedish, with English planned.
+Playable in Swedish and English.
 
 ## How to play
 
@@ -54,22 +54,31 @@ TypeScript and canvas, with no game engine or runtime dependencies.
 | `src/stages.ts` | Difficulty and colours of each stage |
 | `src/achievements.ts` | Achievements and what they unlock |
 | `src/streak.ts` | The daily streak |
-| `src/words.ts` | Letter values and frequencies, scoring, the dictionary, and the word finder |
+| `src/alphabet.ts` | The languages: letter values and how often letters fall |
+| `src/text/` | Every text in the game, one file per language |
+| `src/words.ts` | Scoring, the dictionary, and the word finder |
 | `src/draw.ts` | Draws the board, tiles and effects |
 | `src/main.ts` | Touch input, menus, saved rounds and records |
 | `src/online.ts` | Talks to the leaderboard |
 | `src/sound.ts` | Synthesised sound effects |
 | `index.html` | Page, styles and menus |
 | `worker/` | Leaderboard server and score check |
-| `public/` | Word lists |
+| `public/` | Word lists, one folder per language |
 | `tools/` | Builds the word lists, and the test bot |
 
 To change the difficulty, edit `src/stages.ts`. Tool prices are in `PRICE` in `src/game.ts`.
 
+## Languages
+
+Each language has its own letters, word list, saved round, records and leaderboard. Achievements, the streak and the nickname are shared. Only the chosen language's words are downloaded.
+
+To add a language: add its letters to `src/alphabet.ts`, its texts to `src/text/`, its word lists to `public/<code>/`, its packed list to `worker/index.ts`, and a button in `index.html`. `npm test` checks that no text is missing and plays full games in every language.
+
 ## Word lists
 
-See [THIRD_PARTY.md](THIRD_PARTY.md) for sources and licences. To rebuild, unpack the npm package `dictionary-sv` and the Python package `wordfreq`, install `msgpack`, and run:
+See [THIRD_PARTY.md](THIRD_PARTY.md) for sources and licences. To rebuild, unpack the npm packages `dictionary-sv`, `dictionary-en` and `dictionary-en-gb` and the Python package `wordfreq`, install `msgpack`, and run:
 
 ```sh
-python3 tools/build_words.py <dictionary-sv folder> <wordfreq/data folder> public
+python3 tools/build_words.py sv <wordfreq/data folder> public/sv <dictionary-sv folder>
+python3 tools/build_words.py en <wordfreq/data folder> public/en <dictionary-en folder> <dictionary-en-gb folder>
 ```
