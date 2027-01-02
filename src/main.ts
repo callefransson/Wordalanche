@@ -128,6 +128,7 @@ function onEvent(e: GameEvent) {
 function enter(n: number, extra = "") {
   const s = stage(n), root = document.documentElement.style;
   painter.setScene(s.scene);
+  $("theme").setAttribute("content", s.scene.wall[0]); // the strip around the phone's clock
   root.setProperty("--wall", s.scene.wall[0]); root.setProperty("--gap", s.scene.wall[1]);
   painter.announce(T.stage(n), [T.scenes[(n - 1) % T.scenes.length], ...(extra ? [extra] : [])]);
 }
@@ -184,7 +185,8 @@ function backdrop() {
   c.width = w * dpr; c.height = h * dpr;
   const g = c.getContext("2d")!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  scenery(g, w, h, stage(loadRound()?.stage ?? 1).scene);
+  const view = stage(loadRound()?.stage ?? 1).scene;
+  scenery(g, w, h, view); $("theme").setAttribute("content", view.sky[0]);
 }
 addEventListener("resize", () => { if (!game) backdrop(); });
 
