@@ -2,14 +2,14 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<title>Wordalanche</title>
-<meta name="claude:search" content="Wordalanche is a Swedish and English word puzzle game for the phone. Letter tiles fall and pile up like Tetris; you drag across neighbouring letters to spell words, which clears them and scores more for long words and rare letters. It has a main menu, saves the round in progress, starts easy and gets harder through stages, each with its own colours. Coins buy tools such as a bomb, a freeze and a letter swap, achievements unlock more, a daily streak gives extra coins, and scores can go on a leaderboard in the web version. It looks like wooden letter blocks in a white window on a wooden cottage wall in winter. Similar to Boggle or a falling-letters game.">
+<title>Tumblespell</title>
+<meta name="claude:search" content="Tumblespell is a Swedish and English word puzzle game for the phone. Letter tiles fall and pile up like Tetris; you drag across neighbouring letters to spell words, which clears them and scores more for long words and rare letters. It has a main menu, saves the round in progress, starts easy and gets harder through stages, each with its own colours. Coins buy tools such as a bomb, a freeze and a letter swap, achievements unlock more, a daily streak gives extra coins, and scores can go on a leaderboard in the web version. It looks like wooden letter blocks in a white window on a wooden cottage wall in winter. Similar to Boggle or a falling-letters game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.json">
-<meta name="apple-mobile-web-app-title" content="Wordalanche">
+<meta name="apple-mobile-web-app-title" content="Tumblespell">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" id="theme" content="#17324a">
@@ -77,7 +77,7 @@ input{font:inherit;font-size:17px;color:var(--ink);background:#fff;border:2px so
 .card .plain{min-height:44px;padding:0 16px;border-radius:12px;background:#ecd9b8;color:var(--ink)}
 #logo{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 4px;margin:2px 0 14px}#logo i{flex-basis:100%}
 #logo span{width:38px;height:38px;border-radius:8px;background:#f6e8cd;box-shadow:0 4px 0 #c3a577,0 0 0 1px #e2cda3;font-size:25px;font-weight:800;line-height:41px;color:var(--ink);text-align:center}
-#logo span:nth-of-type(odd){transform:rotate(-5deg) translateY(2px)}#logo span:nth-of-type(3n){transform:rotate(6deg) translateY(-1px)}
+#logo span:nth-of-type(1){transform:rotate(-9deg) translateY(-3px)}#logo span:nth-of-type(2){transform:rotate(7deg) translateY(3px)}#logo span:nth-of-type(3){transform:rotate(-4deg) translateY(-2px)}#logo span:nth-of-type(4){transform:rotate(11deg) translateY(2px)}#logo span:nth-of-type(5){transform:rotate(-8deg) translateY(-3px)}#logo span:nth-of-type(6){transform:rotate(6deg) translateY(2px)}
 #logo .y{background:var(--sun);box-shadow:0 4px 0 #b57a12}#logo .r{background:#d6452f;color:var(--white);box-shadow:0 4px 0 #8e2517}
 .tag{font-size:20px;font-weight:800;line-height:1.2}
 .big{font-size:56px;font-weight:800;line-height:1;color:var(--red);margin-bottom:8px}
@@ -109,7 +109,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 18px;text
   <div id="rain" aria-hidden="true"><span style="left:4%;animation-duration:11s;animation-delay:-2s">S</span><span style="left:20%;animation-duration:15s;animation-delay:-9s">N</span><span style="left:38%;animation-duration:12s;animation-delay:-6s">Ö</span><span style="left:57%;animation-duration:16s;animation-delay:-13s">R</span><span style="left:74%;animation-duration:10s;animation-delay:-4s">A</span><span style="left:87%;animation-duration:14s;animation-delay:-11s">S</span></div>
   <div id="language" role="group"><button data-set="sv" lang="sv" aria-label="Svenska"><svg class="flag" aria-hidden="true"><use href="#i-sv"/></svg>SV</button><button data-set="en" lang="en" aria-label="English"><svg class="flag" aria-hidden="true"><use href="#i-en"/></svg>EN</button></div>
   <main>
-    <div id="logo" role="img" aria-label="Wordalanche"><span class="r">W</span><span>O</span><span>R</span><span>D</span><i></i><span>A</span><span>L</span><span>A</span><span>N</span><span class="r">C</span><span class="y">H</span><span>E</span></div>
+    <div id="logo" role="img" aria-label="Tumblespell"><span class="r">T</span><span>U</span><span>M</span><span class="y">B</span><span>L</span><span>E</span><i></i><span>S</span><span class="y">P</span><span>E</span><span>L</span><span class="r">L</span></div>
     <p class="tag" data-t="tag">Stava snabbt eller bli begravd.</p>
     <button id="streak"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg><span id="streakDays"></span><span id="streakToday"></span></button>
     <button class="first" id="continue" disabled hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span><span data-t="continue">Fortsätt</span><small id="saved"></small></span></button>
@@ -120,7 +120,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 18px;text
 <div id="toast" role="status"><b></b><span></span></div>
 <div id="app">
   <header>
-    <h1>Wordalanche</h1>
+    <h1>Tumblespell</h1>
     <p><span data-t="stage">Etapp</span><b id="stage">1</b></p><p><span data-t="words">Ord</span><b id="found">0/8</b></p><p><span data-t="score">Poäng</span><b id="score">0</b></p>
     <button id="stop" aria-label="Pausa"><i></i></button>
   </header>
