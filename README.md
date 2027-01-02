@@ -41,6 +41,10 @@ In the Cloudflare dashboard, go to Workers & Pages, choose Create application, p
 
 The database is created on the first deploy, and its table on the first visit. After that, every push to `main` updates the game.
 
+## Address
+
+The game lives at https://tumblespell.com. `src/move.ts` sends anyone who opens the old `workers.dev` address, or the `www` one, to it with their saved progress. Keep both addresses switched on in Cloudflare, or the old links stop working.
+
 ## Leaderboard
 
 A finished round sends its words, combos and times. The server (`worker/`) plays the round again from that list and works out the score itself, so made-up words, impossible speed or a wrong score are refused. A determined cheater can still fake a believable round. It stores a nickname, the result and a random id per browser. Players can delete their results under "Om spelet". Daily lists are cleaned up after about a week.

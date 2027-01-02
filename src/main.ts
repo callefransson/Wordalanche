@@ -1,3 +1,4 @@
+import "./move.js"; // first: it may send the player to the new address, or take in saves from the old one
 import { COLS, COOLDOWN, Game, GameEvent, PRICE, Power, ROWS, Saved, Tile } from "./game.js";
 import { Painter, scenery } from "./draw.js";
 import { stage } from "./stages.js";
