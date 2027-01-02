@@ -466,4 +466,4 @@ async function boot(kept: { lang?: Lang; game?: Saved | null } | undefined) {
   if (kept?.game && dict) { play(kept.game); show("pause"); }
 }
 hot?.ready ? hot.ready(boot) : void boot(hot?.data);
-(window as any).wordalanche = { get game() { return game; }, get dict() { return dict; }, painter };
+(window as any).tumblespell = { get game() { return game; }, get dict() { return dict; }, painter };

@@ -1,4 +1,4 @@
-# Wordalanche
+# Tumblespell
 
 A falling-letters word game for the phone. Swipe to spell words and clear the pile before it reaches the top.
 
@@ -35,7 +35,7 @@ The game runs on Cloudflare Workers with a D1 database, both within the free pla
 
 In the Cloudflare dashboard, go to Workers & Pages, choose Create application, pick this GitHub repository and use:
 
-- Project name: `wordalanche`
+- Project name: `wordalanche` (the game's first name; the address and the database belong to it, so it stays)
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
 
