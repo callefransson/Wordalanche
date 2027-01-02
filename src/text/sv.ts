@@ -4,7 +4,7 @@ const days = (d: number) => `${n(d)} ${d === 1 ? "dag" : "dagar"}`;
 export const sv = {
   n,
   static: {
-    tag: "Stava snabbt eller bli begravd.", continue: "Fortsätt", board: "Topplista", medals: "Utmärkelser", records: "Rekord", howto: "Så spelar du", about: "Om spelet",
+    tag: "Stava snabbt eller bli begravd.", continue: "Fortsätt", board: "Topplista", medals: "Utmärkelser", records: "Rekord", howto: "Så spelar du", about: "Om spelet", support: "Stöd spelet", supportInfo: "Spelet är gratis. Vill du bjuda på en kaffe hjälper det mig att bygga vidare. Det ger inga fördelar i spelet.",
     stage: "Etapp", words: "Ord", score: "Poäng", coins: "mynt", bomb: "Bomb", freeze: "Frys", swap: "Byt", hint: "Tips", shuffle: "Blanda", plow: "Plog", back: "Tillbaka",
     how1: "Dra fingret över bokstäver som ligger intill varandra, även snett.", how2: "Ord på minst tre bokstäver ger poäng. Långa ord och ovanliga bokstäver ger mest.",
     how3: "Orden ger mynt till verktyg. Varje gång du använder ett blir det dyrare, tills nästa etapp.", how4: "Varje etapp går snabbare och blir svårare. Når en stapel toppen är spelet slut.",

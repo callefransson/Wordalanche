@@ -6,7 +6,7 @@ const days = (d: number) => many(d, "day");
 export const en: Text = {
   n,
   static: {
-    tag: "Spell fast or get buried.", continue: "Continue", board: "Leaderboard", medals: "Awards", records: "Records", howto: "How to play", about: "About",
+    tag: "Spell fast or get buried.", continue: "Continue", board: "Leaderboard", medals: "Awards", records: "Records", howto: "How to play", about: "About", support: "Support the game", supportInfo: "The game is free. If you want to buy me a coffee, it helps me keep building. It gives no advantages in the game.",
     stage: "Stage", words: "Words", score: "Score", coins: "coins", bomb: "Bomb", freeze: "Freeze", swap: "Swap", hint: "Hint", shuffle: "Shuffle", plow: "Plow", back: "Back",
     how1: "Drag your finger across letters that touch, diagonals included.", how2: "Words of three letters or more score. Long words and rare letters score the most.",
     how3: "Words earn coins for tools. Each use makes a tool cost more, until the next stage.", how4: "Every stage is faster and harder. If a pile reaches the top, the game is over.",
