@@ -67,6 +67,7 @@ TypeScript and canvas, with no game engine or runtime dependencies.
 | `index.html` | Page, styles and menus |
 | `worker/` | Leaderboard server and score check |
 | `public/` | Word lists, one folder per language |
+| `public/icons/`, `public/manifest.json` | App icon and home screen settings. `tools/make_icons.py` draws the icons. |
 | `tools/` | Builds the word lists, and the test bot |
 
 To change the difficulty, edit `src/stages.ts`. Tool prices are in `PRICE`, and `COOLDOWN` and `PRICE_STEP` limit how often tools are used, in `src/game.ts`.
